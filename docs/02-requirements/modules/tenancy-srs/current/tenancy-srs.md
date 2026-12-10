@@ -3,7 +3,7 @@
 | Property | Value |
 |---|---|
 | Document ID | COH-SRS-TEN |
-| Version | 0.2 |
+| Version | 0.3 |
 | Status | Draft |
 | Date | 2026-12-11 |
 | Module | Tenancy |
@@ -349,3 +349,91 @@ This document is Draft version 0.2.
 
 It must be reviewed and approved before implementation requirements
 are treated as final.
+
+
+## 13. Control Plane and Academy Data Plane
+
+Cohesio operates a central Control Plane and independent Academy
+Data Plane environments.
+
+The Control Plane owns platform-wide organizational and operational
+management.
+
+Each Academy owns its identity, credentials, permissions, profiles,
+and operational records in its own database.
+
+Shared application infrastructure does not imply shared customer
+identity or shared operational data.
+
+The detailed operating model is defined in
+`docs/03-architecture/saas-operating-model.md`.
+
+## 14. Academy User Directory Projection
+
+The Control Plane maintains a denormalized projection of Academy users.
+
+The projection supports platform-wide statistics, Academy user counts,
+account-status summaries, and approved operational management.
+
+Requirements:
+
+- The Academy database remains the authoritative source of its users.
+- Every projected user is identified by the combination of Academy ID
+  and Academy-local User ID.
+- Local user IDs are not assumed to be globally unique.
+- The projection must not authenticate Academy users.
+- Password hashes, refresh tokens, MFA secrets, recovery codes, and
+  authentication secrets must never be copied.
+- Personal information must be limited to approved platform purposes.
+- Updates must use reliable background synchronization.
+- Synchronization must support retries, idempotency, and reconciliation.
+- Projection failure must not invalidate an otherwise successful
+  Academy-local user operation.
+- The projection must support eventual consistency.
+
+## 15. Background Processing
+
+The platform must support reliable background processing for:
+
+- Academy database provisioning.
+- Database migration orchestration.
+- User directory synchronization.
+- Subscription lifecycle operations.
+- Domain reservation and release.
+- Notifications.
+- Health monitoring.
+- Backup coordination.
+- Reconciliation and failed-operation recovery.
+
+Background processing must be observable and recoverable.
+
+Cross-database operations must not assume a distributed ACID transaction.
+
+## 16. Platform Administration
+
+Platform administration is distinct from Academy administration.
+
+Authorized platform operators must be able to manage organizational
+provisioning, subscriptions, infrastructure health, database status,
+background jobs, and operational incidents.
+
+Infrastructure monitoring permission does not automatically grant
+access to private Academy academic records.
+
+Access to customer data must be separately authorized, purpose-limited,
+and audited.
+
+## 17. Updated Open Requirements
+
+The following matters remain open for detailed specification:
+
+1. Exact database hosting and allocation strategy.
+2. Academy database provisioning and failure recovery workflow.
+3. Database migration orchestration at scale.
+4. Exact user-directory projection fields and privacy policy.
+5. Event delivery, retry, and reconciliation policies.
+6. Platform operator authorization and privileged-access workflows.
+7. Retention and permanent-erasure policies.
+8. Backup, recovery, and disaster-recovery objectives.
+9. Cross-Academy reporting and collaboration architecture.
+10. Dedicated infrastructure eligibility and migration procedures.

@@ -9,3 +9,12 @@
 - Established Tenant-level subscription availability for the initial model.
 - Defined the central Control Plane database and individual Academy databases.
 - Added database provisioning, routing, isolation, migration, and backup requirements.
+
+## v0.3
+
+- Added the Control Plane and Academy Data Plane operating model.
+- Added the central Academy user directory projection.
+- Established Academy databases as the authoritative source of user accounts.
+- Added background synchronization and reconciliation requirements.
+- Added platform administration boundaries.
+- Added cross-database integration requirements.

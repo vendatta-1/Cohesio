@@ -117,3 +117,14 @@ The following details require further specification:
 - API versioning and OpenAPI strategy.
 - Tenant isolation enforcement details.
 - Independent deployment extraction criteria.
+
+## SaaS Operating Model
+
+Cohesio follows an Academy-isolated SaaS architecture.
+
+The detailed operating model, including Control Plane, Academy Data
+Plane, central user directory projections, and background processing,
+is documented in [SaaS Operating Model](saas-operating-model.md).
+
+The governing architectural decision is
+[ADR-0002](../04-architecture-decisions/ADR-0002-academy-isolated-saas-architecture.md).
