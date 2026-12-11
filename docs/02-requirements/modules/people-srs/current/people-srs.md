@@ -288,3 +288,259 @@ The implementation must not depend on Academy.Identity persistence internals.
 7. Cross-Academy access is denied by default.
 8. Personal information is protected through authorization and auditing.
 9. No global Person identity is required.
+
+---
+
+# Version 0.2 — Identity and Profile Composition
+
+## 1. Purpose of This Revision
+
+This revision clarifies the boundaries between Person, Academy Account, specialized profiles, and IAM role assignments.
+
+It also defines the expected registration, invitation, and account-linking behavior.
+
+## 2. Domain Ownership
+
+The People module owns:
+
+- Person records.
+- Core personal information.
+- Contact information.
+- StudentProfile.
+- InstructorProfile.
+- The association between a Person and an Academy account.
+- Person lifecycle and profile lifecycle.
+
+The Academy IAM module owns:
+
+- Academy accounts.
+- Authentication credentials.
+- Account security.
+- Account status.
+- Roles and permissions.
+- Role assignments.
+- Invitations and their authentication-related lifecycle.
+- Registration authorization policies.
+
+Other business modules own their operational records.
+
+Examples:
+
+- Enrollment belongs to Offerings/Enrollment.
+- Teaching assignments belong to Teaching.
+- Attendance belongs to the relevant Teaching/Learning capability.
+- Submissions and grades belong to Assessments.
+- Career Path participation belongs to the relevant Programs/Offerings capabilities.
+
+People must not become the owner of these records merely because they reference a Person.
+
+## 3. Person
+
+A Person represents an individual known to an Academy.
+
+A Person:
+
+- Belongs to exactly one Academy.
+- Has a core personal record.
+- May have zero or one linked Academy account.
+- May have an optional StudentProfile.
+- May have an optional InstructorProfile.
+- May have both specialized profiles simultaneously.
+- May exist without an Academy account.
+- Must not exist without its core Person record.
+
+Person identity is Academy-local.
+
+The same human being may have separate Person records in different Academies. Cohesio must not automatically merge those records based on email, phone number, or name.
+
+## 4. Academy Account Association
+
+The People module maintains an optional one-to-one association between a Person and an Academy account.
+
+The association references the Academy account identifier. It does not store credentials or authentication secrets.
+
+Within one Academy:
+
+- One Person can be linked to at most one Academy account.
+- One Academy account can be linked to at most one Person.
+- An account may exist before its Person association is established.
+- A Person may exist before an account is created.
+- Linking must be validated by trusted server-side workflows.
+- A user must not be allowed to link an arbitrary account to their Person record.
+
+The association must not cross Academy boundaries.
+
+The account's login identifier is not the Person's contact email. They are separate concepts and may differ.
+
+## 5. Specialized Profiles
+
+### 5.1 StudentProfile
+
+StudentProfile contains information specific to a person's student experience.
+
+It is optional.
+
+Its existence does not imply:
+
+- An active Student role assignment.
+- Enrollment in a course or Career Path.
+- An active subscription.
+- A financial obligation.
+- Access to learning resources.
+
+These conditions belong to IAM and the relevant business modules.
+
+### 5.2 InstructorProfile
+
+InstructorProfile contains information specific to a person's instructor experience.
+
+It is optional.
+
+It may contain professional information such as:
+
+- Biography.
+- Qualifications.
+- Professional experience.
+- Areas of expertise.
+- Relevant professional credentials.
+
+Its existence does not imply:
+
+- An active Instructor role assignment.
+- An active teaching assignment.
+- Permission to access every course or branch.
+
+Teaching authorization and assignments belong to their respective modules.
+
+### 5.3 Profile Coexistence
+
+A Person may have:
+
+- Neither specialized profile.
+- StudentProfile only.
+- InstructorProfile only.
+- Both StudentProfile and InstructorProfile.
+
+Creating or removing one specialized profile must not automatically create or remove the other.
+
+Removing a specialized profile must not delete historical business records.
+
+## 6. Role and Profile Separation
+
+Profiles describe a person's relationship with the Academy.
+
+Role assignments define authorized responsibilities.
+
+The People module must not create, modify, or revoke IAM role assignments directly.
+
+Workflows that require both profile and role changes must coordinate through explicit application contracts or domain integration.
+
+An existing Student role assignment must not be removed simply because an Instructor role is added.
+
+Student and Instructor experiences may coexist when the Academy's authorization policy permits both.
+
+## 7. Student Registration
+
+Academies may enable public student registration according to their registration policies.
+
+The expected workflow is:
+
+1. The person submits the registration information.
+2. Academy IAM validates the registration policy.
+3. Academy IAM creates the Academy account.
+4. Academy IAM assigns the Student role when authorized by the registration policy.
+5. People creates the Person record and StudentProfile, or completes an existing eligible Person record.
+6. People establishes the account association.
+7. The account becomes available according to the applicable activation and verification rules.
+
+Registration must not allow the client to select privileged roles.
+
+A public registration response must not disclose whether an email address already belongs to an account.
+
+## 8. Instructor Invitation
+
+Instructor access is granted through an authorized invitation workflow.
+
+The expected workflow is:
+
+1. An authorized administrator requests an instructor invitation.
+2. IAM validates the administrator's delegation authority and Academy scope.
+3. The system checks for an existing account within that Academy without exposing account existence through an unauthorized public response.
+4. If an eligible account exists, the invitation can be associated with that account after the required verification.
+5. Otherwise, the invitation flow creates or activates a new Academy account after acceptance.
+6. IAM assigns the Instructor role according to the authorized invitation workflow.
+7. People creates or completes the Person and InstructorProfile.
+8. The account association is established or reused.
+
+An existing Student must not receive a duplicate account merely because they are invited to become an Instructor.
+
+Adding the Instructor responsibility must not automatically remove the Student responsibility.
+
+## 9. Existing Person and Account Reuse
+
+When an existing Academy student becomes an instructor:
+
+- The existing Academy account is reused.
+- The existing Person record is reused.
+- The existing StudentProfile is preserved.
+- InstructorProfile is created or completed.
+- The Instructor role is assigned independently by IAM.
+- Existing enrollment, financial, attendance, learning, and assessment records remain intact.
+
+The same principles apply when an Instructor becomes a Student.
+
+## 10. Academy Isolation
+
+People records and profile information belong to one Academy.
+
+Two Academies may independently contain:
+
+- The same person's name.
+- The same contact email.
+- The same phone number.
+- Separate Person identifiers.
+- Separate Academy accounts.
+- Different profiles and account states.
+
+No global person matching or automatic cross-Academy account linking is permitted in the initial design.
+
+Cross-Academy identity resolution requires a separately approved privacy and security design.
+
+## 11. Data and Privacy Requirements
+
+- Login identifiers and contact information must be modeled separately.
+- Public registration must not reveal account existence.
+- Personal data must be accessible only to authorized users and purposes.
+- Sensitive authentication data must never be stored in People.
+- Profile visibility must not grant authorization.
+- Changes to personal data and profile lifecycle must be auditable where appropriate.
+- The system must minimize unnecessary duplication of personal data within an Academy.
+
+## 12. Acceptance Criteria
+
+1. A Person can exist without an Academy account.
+2. An Academy account can exist before its Person association is established.
+3. A Person can have both StudentProfile and InstructorProfile.
+4. One Person cannot be linked to two Academy accounts in the same Academy.
+5. One Academy account cannot be linked to two Person records.
+6. A student becoming an instructor reuses the existing account and Person.
+7. Adding an Instructor role does not automatically revoke the Student role.
+8. Profile creation does not automatically create a role assignment.
+9. Profile deletion does not delete historical business records.
+10. Person and account associations cannot cross Academy boundaries.
+11. People does not own authentication credentials or role assignments.
+12. Public registration does not disclose whether an account already exists.
+
+## 13. Out of Scope
+
+The following are not defined by this specification:
+
+- Exact database schema and table structure.
+- Global identity matching across Academies.
+- Cross-Academy person merging.
+- Complete enrollment and teaching workflows.
+- Financial account and subscription logic.
+- Detailed document verification and accreditation workflows.
+- Final personal-data retention and erasure policy.
+
+These concerns require their respective module specifications or dedicated architecture decisions.
