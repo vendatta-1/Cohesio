@@ -128,3 +128,9 @@ is documented in [SaaS Operating Model](saas-operating-model.md).
 
 The governing architectural decision is
 [ADR-0002](../04-architecture-decisions/ADR-0002-academy-isolated-saas-architecture.md).
+
+## Identity and Access Management
+
+Cohesio maintains separate Platform and Academy IAM modules. Their boundaries, ownership, persistence, and integration with Tenancy are defined in [IAM Module Boundaries](iam-module-boundaries.md).
+
+The decision is recorded in [ADR-0003](../04-architecture-decisions/ADR-0003-separated-platform-and-academy-iam.md).
