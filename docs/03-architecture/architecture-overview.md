@@ -134,3 +134,7 @@ The governing architectural decision is
 Cohesio maintains separate Platform and Academy IAM modules. Their boundaries, ownership, persistence, and integration with Tenancy are defined in [IAM Module Boundaries](iam-module-boundaries.md).
 
 The decision is recorded in [ADR-0003](../04-architecture-decisions/ADR-0003-separated-platform-and-academy-iam.md).
+
+## Authorization Model
+
+Cohesio uses contextual permission-based authorization with organizational scope and resource-level policies. See [Authorization Model](authorization-model.md) and [ADR-0004](../04-architecture-decisions/ADR-0004-authorization-foundation.md).
