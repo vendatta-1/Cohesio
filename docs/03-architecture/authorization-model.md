@@ -1,231 +1,319 @@
-# Cohesio Authorization Model
+# Authorization Model
+
+**Status:** Draft
+**Version:** 0.2
+**Last Updated:** 2026-12-11
 
 ## 1. Purpose
 
-This document defines the authorization foundation used across Cohesio.
+This document defines the authorization architecture used throughout Cohesio.
 
-It establishes common authorization concepts while allowing individual modules to define their own business-specific access rules.
+The authorization system must support independent identity contexts, hierarchical organizational scopes, delegated administration, contextual role assignments, and resource-level business authorization.
 
-## 2. Authentication and Authorization
+Authorization must be explicit, auditable, and fail closed.
 
-Authentication establishes the identity of the requesting principal.
+## 2. Authorization Contexts
 
-Authorization determines whether that principal may perform a requested operation.
+Cohesio has three independent identity and authorization contexts.
 
-Resource authorization additionally evaluates whether the principal may access a particular resource under the applicable ownership, assignment, participation, and business rules.
+### 2.1 Platform Context
 
-Successful authentication does not imply unrestricted authorization.
+The Platform context governs Cohesio employees and platform operators.
 
-## 3. Authorization Contexts
+Examples:
+- Platform Administrator
+- Platform Support Operator
+- Platform Operations Operator
 
-Cohesio has two independent authorization contexts:
+Platform authorization governs Control Plane operations.
 
-### 3.1 Platform Context
+A Platform role does not automatically grant access to customer academic data.
 
-Used for Cohesio employees and authorized platform operators.
+### 2.2 Tenant Administration Context
 
-It uses Platform.Identity and the Control Plane authorization data.
+The Tenant Administration context governs customer-side administrators operating at Tenant level.
 
-### 3.2 Academy Context
+Examples:
+- Tenant Administrator
+- Tenant Finance Administrator
+- Tenant Operations Administrator
 
-Used by users authenticated within a specific Academy.
+A Tenant Administrator may manage multiple Academies belonging to the authorized Tenant, subject to assigned permissions.
 
-It uses that Academy's Academy.Identity and authorization data.
+Tenant administrators are not Cohesio employees and are not Academy users merely because they administer Academies.
 
-Platform and Academy roles, permissions, and assignments are never implicitly interchangeable.
+### 2.3 Academy Context
 
-## 4. Roles
+Each Academy has an independent identity and authorization environment.
 
-A role is a named collection of permissions assigned within an authorization context.
-
-Examples of Academy roles include:
-
+Examples:
 - Academy Administrator
 - Branch Administrator
 - Instructor
 - Student
 
-These are illustrative roles, not a mandatory fixed role catalogue.
+Academy roles and permissions belong to the Academy IAM context and are stored in that Academy's database.
 
-Requirements:
+An identity in one Academy does not automatically have an identity or authorization in another Academy.
 
-- Roles belong to their owning authorization context.
-- Academy roles are independently managed per Academy.
-- Platform roles are managed independently.
-- A role may contain multiple permissions.
-- Users may receive multiple roles where policy allows.
-- Role assignments must be auditable.
-- Role names do not establish access without permission evaluation.
-- Role definitions must not be treated as global identities or business ownership records.
+## 3. Core Authorization Concepts
 
-## 5. Permissions
+### 3.1 Identity
 
-A permission represents a specific capability.
+An authenticated principal belonging to one identity context.
 
-Permission identifiers must be stable, explicit, and machine-readable.
+An identity is not a role, Person, StudentProfile, or InstructorProfile.
+
+### 3.2 Permission
+
+A permission represents an explicitly named operation.
 
 Examples:
 
-- courses.view
-- courses.create
-- courses.update
-- courses.publish
-- enrollments.view
-- enrollments.manage
-- assessments.grade
-- users.invite
-- users.manage
+- tenancy.tenant.read
+- tenancy.academy.create
+- tenancy.academy.update
+- academy.branch.create
+- academy.branch.manage
+- people.person.read
+- people.person.invite
+- teaching.assignment.manage
+- learning.progress.read
 
-Requirements:
+Permissions should describe capabilities rather than UI pages or individual buttons.
 
-- Permissions must be evaluated within the active authorization context.
-- Platform and Academy permissions are separate.
-- Modules own their permission definitions.
-- Permission identifiers must have documented meaning.
-- Permissions should follow a consistent resource.action naming convention.
-- Permission changes must be auditable.
-- Unknown permissions must not grant access.
+### 3.3 Role
 
-## 6. Scope
+A role is a named collection of permissions.
 
-Scope restricts where an authorization assignment or permission may be exercised.
+Examples:
 
-Potential organizational scopes include:
+- TenantAdministrator
+- AcademyAdministrator
+- BranchAdministrator
+- Instructor
+- Student
 
+Roles are defined within their authorization context.
+
+The same role name in different contexts does not imply identical permissions or behavior.
+
+### 3.4 Role Assignment
+
+A RoleAssignment grants a role to an identity within a specific context and scope.
+
+An assignment must identify:
+
+- Identity context
+- Subject identity
+- Role
+- Scope
+- Assigning authority
+- Assignment timestamp
+- Optional effective period
+- Current status
+
+One identity may have multiple simultaneous role assignments.
+
+Assignments must not overwrite one another.
+
+### 3.5 Scope
+
+A scope defines the organizational or resource boundary within which an assignment applies.
+
+Supported conceptual scope levels:
+
+- Platform
+- Tenant
 - Academy
 - Branch
-- Department
-- Program
-- Course Offering
+- Resource
 
-The applicable scope depends on the owning module and its domain model.
+Not every context supports every scope.
 
-Requirements:
+Platform assignments use Platform scope.
 
-- Scope must be explicit where organizational restrictions apply.
-- A broader role must not automatically override a narrower resource boundary.
-- Scope evaluation must be performed server-side.
-- Scope identifiers must be validated against the current Academy.
-- A scope reference from another Academy must never grant access.
-- Scope assignments must be auditable.
+Tenant Administration assignments use Tenant scope.
 
-## 7. Resource-Level Authorization
+Academy assignments use Academy or Branch scope, with resource-level authorization handled by the owning business module where necessary.
 
-Modules own resource-level authorization policies.
+### 3.6 Resource Authorization
+
+Permissions alone are insufficient for certain operations.
+
+Business modules must enforce resource-specific rules.
 
 Examples:
 
-- An instructor may grade submissions only for an offering to which they are assigned.
-- A student may access only their own submissions and authorized learning materials.
-- A branch administrator may manage resources within their assigned branch.
-- An Academy administrator may manage Academy resources within their granted permissions.
+- An Instructor can access only authorized teaching assignments.
+- A Student can access only their permitted learning records.
+- A Branch Administrator cannot manage another branch without an applicable assignment or explicit policy.
+- A user cannot access another Academy's records through an Academy identifier supplied by a client.
 
-Requirements:
+Resource authorization belongs to the module that owns the resource.
 
-- Resource ownership and relationships must be evaluated by the owning module.
-- Resource identifiers must not be trusted as proof of authorization.
-- Modules must enforce their business rules even when the caller has a broad permission.
-- Authorization must be checked for every protected operation.
-- List and search operations must filter inaccessible resources, not merely protect individual record endpoints.
+## 4. Scope Evaluation
 
-## 8. Authorization Evaluation
+Authorization must evaluate the complete context:
 
-The conceptual evaluation sequence is:
+1. Authenticated identity.
+2. Identity context.
+3. Requested permission.
+4. Applicable role assignment.
+5. Assignment status and effective period.
+6. Scope relationship.
+7. Resource-level business policy, when applicable.
 
-1. Resolve the trusted Platform or Academy context.
-2. Authenticate the principal within that context.
-3. Identify the requested operation and required permission.
-4. Evaluate the principal's permission assignments.
-5. Evaluate applicable organizational scope.
-6. Evaluate resource-level business rules.
-7. Allow or deny the operation.
-8. Record security-relevant decisions and privileged actions according to auditing policy.
+A permission granted at one scope must not automatically be treated as a permission at every descendant scope.
 
-Authorization must deny access when required context or policy information cannot be established safely.
+Any scope inheritance or propagation must be explicitly defined by the relevant authorization policy.
 
-## 9. Module Ownership
+A Tenant Administrator may operate across Academies belonging to their assigned Tenant only when the assigned role and permission authorize the requested operation.
+
+An Academy role must never grant access to a different Academy.
+
+## 5. Delegated Administration
+
+Role assignment is itself a protected operation.
+
+An administrator must not be able to assign arbitrary roles simply because they possess an administrative role.
+
+Delegation policies must determine:
+
+- Which roles an administrator may assign.
+- Which scopes they may assign those roles within.
+- Whether they may revoke or modify assignments.
+- Whether they may invite identities.
+- Whether additional approval is required.
+
+An administrator cannot grant permissions beyond their authorized delegation boundaries.
+
+The system must prevent privilege escalation through role assignment.
+
+## 6. Role Assignment Lifecycle
+
+Role assignments must support:
+
+- Pending
+- Active
+- Suspended
+- Revoked
+- Expired
+
+The exact lifecycle transitions and validation rules will be defined in the IAM domain model and implementation requirements.
+
+Every assignment and lifecycle transition must be auditable.
+
+Historical assignments must remain available for reporting and accountability.
+
+Revoking one assignment must not revoke unrelated assignments.
+
+## 7. Invitations and Registration
+
+Invitations and public registration must follow context-specific policies.
+
+Examples:
+
+- A Cohesio operator provisions a Tenant Administrator.
+- An authorized Tenant Administrator provisions or invites an Academy Administrator.
+- An Academy Administrator manages Academy-level administration.
+- An authorized Academy administrator invites instructors.
+- Public student registration follows the Academy's registration policy.
+
+The identity context that receives an invitation determines where the resulting identity is created.
+
+An invitation does not automatically create an identity in another context.
+
+## 8. Authentication and Authorization Separation
+
+Authentication proves the identity of the caller.
+
+Authorization determines whether that identity may perform an operation.
+
+ASP.NET Core Identity is the initial identity-management technology.
+
+Authorization must not rely exclusively on role names embedded in client-controlled data.
+
+The server must resolve the trusted identity context and applicable assignments.
+
+Tokens may carry the minimum claims necessary to identify the authenticated principal and context.
+
+Current authorization state must remain authoritative on the server. Long-lived tokens must not preserve revoked permissions indefinitely.
+
+## 9. Module Responsibilities
+
+### IAM
 
 IAM owns:
 
-- Identity-context boundaries.
-- Role and permission assignment infrastructure.
-- Authorization-related abstractions.
-- Common authorization evaluation mechanisms.
-- Platform and Academy authorization persistence.
+- Identity contexts.
+- Role definitions.
+- Permission definitions.
+- Role assignments.
+- Delegation policies.
+- Invitation authorization.
+- Assignment lifecycle.
+- Authorization-related audit history.
 
-Business modules own:
+### Tenancy
 
-- Their permission definitions.
-- Resource ownership rules.
-- Assignment and participation relationships.
-- Resource-level authorization policies.
-- Business-specific authorization requirements.
+Tenancy owns Tenant, Academy, Branch, domain, and organizational relationships.
 
-Business modules must not access IAM internal persistence directly.
+IAM uses trusted organizational relationships when evaluating scope.
 
-## 10. Cross-Module Authorization
+### People
 
-Modules must not query another module's internal tables to determine authorization.
+People owns Person and specialized personal profiles.
 
-Cross-module authorization information must be provided through explicit contracts or supported application-level integration.
+People does not own roles, permissions, or role assignments.
 
-The owning module remains responsible for authoritative resource and relationship checks.
+### Business Modules
 
-Cross-Academy access is denied by default and requires a separately defined, explicitly authorized integration.
+Each business module owns its resources and resource-level business policies.
 
-## 11. Cross-Organization Programs
+IAM does not replace business-specific authorization.
 
-Consortium and Joint Program participation does not grant unrestricted access to a participating Academy.
+## 10. Security Invariants
 
-Program-specific permissions and participation must be evaluated in their appropriate context.
+The following invariants are mandatory:
 
-Access to provider-owned courses, instructors, assessments, and grades remains under the provider's ownership and authorization policies.
+1. Authorization fails closed.
+2. Identity contexts remain independent.
+3. Academy identities are isolated between Academies.
+4. Tenant authorization never implies Platform authorization.
+5. Platform authorization never implies unrestricted access to customer academic data.
+6. Roles do not automatically grant access outside their assigned scope.
+7. Role assignment is a privileged operation governed by delegation.
+8. Client-supplied identifiers never establish authorization.
+9. Resource ownership and access rules are enforced by the owning module.
+10. Cross-Academy access is denied by default.
+11. Authorization changes are auditable.
+12. Revoked or expired assignments cannot authorize new operations.
 
-Only explicitly authorized information may be shared across participating organizations.
+## 11. Initial Implementation Direction
 
-## 12. Auditing
+The initial implementation will use:
 
-The system must audit security-sensitive authorization changes and privileged operations, including:
+- ASP.NET Core Identity for identity management.
+- ASP.NET Core authorization policies and handlers.
+- Explicit permission identifiers.
+- Server-side role assignment and scope evaluation.
+- Module-owned resource authorization.
+- Auditable role assignment lifecycle operations.
 
-- Role creation and modification.
-- Permission assignment changes.
-- User role assignment and revocation.
-- Scope assignment changes.
-- Privileged administrative actions.
-- Sensitive access grants and revocations.
+The design will remain compatible with future authorization caching and policy evaluation optimization.
 
-Audit records must identify the actor, action, affected resource, context, and timestamp where applicable.
+No distributed authorization service or external IAM platform is required for the initial modular monolith.
 
-## 13. Initial Implementation Direction
+## 12. Open Design Questions
 
-The initial authorization implementation will use ASP.NET Core authorization policies and custom authorization handlers where required.
+The following details require further domain and implementation decisions:
 
-Permission and role persistence must remain separated between Platform.Identity and each Academy.Identity.
-
-Resource-level authorization will be implemented by the owning business modules.
-
-The architecture must not depend on a single universal role hierarchy or a universal resource authorization handler.
-
-## 14. Open Decisions
-
-- Whether roles are entirely database-managed or include immutable system roles.
-- Whether custom Academy roles are supported in the first release.
-- Permission inheritance between organizational scopes.
-- Whether users can receive direct permissions in addition to roles.
-- How temporary role and scope assignments are represented.
-- Whether delegation and acting-on-behalf-of are supported.
-- How authorization policy changes affect active sessions.
-- Exact permission catalogues for each module.
+- Exact role and permission catalog.
+- Whether custom Academy roles are supported in the initial release.
+- Detailed delegation policy representation.
+- Emergency access and support procedures.
 - Authorization caching and invalidation strategy.
-- Cross-module policy evaluation contracts.
+- Fine-grained resource-sharing policies.
 
-## 15. Acceptance Principles
-
-1. Platform and Academy authorization remain independent.
-2. Roles are permission collections, not unrestricted access grants.
-3. Permissions are evaluated within the correct context.
-4. Organizational scope is enforced server-side.
-5. Business modules own resource-level authorization.
-6. Cross-Academy access is denied by default.
-7. Authorization fails closed when required information is unavailable.
-8. Security-sensitive authorization changes are auditable.
+These questions must not weaken the security invariants defined above.
