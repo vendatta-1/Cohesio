@@ -1,5 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
+  <ItemGroup>
+    <ProjectReference Include="..\Cohesio.BuildingBlocks.Domain\Cohesio.BuildingBlocks.Domain.csproj" />
+    <ProjectReference Include="..\Cohesio.BuildingBlocks.Application\Cohesio.BuildingBlocks.Application.csproj" />
+  </ItemGroup>
+
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
