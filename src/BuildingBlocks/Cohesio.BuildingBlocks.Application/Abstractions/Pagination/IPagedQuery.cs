@@ -1,6 +1,6 @@
 namespace Cohesio.BuildingBlocks.Application.Abstractions.Pagination;
 
-public class IPagedQuery
+public interface IPagedQuery
 {
-    
+    PaginationRequest Pagination { get; }
 }

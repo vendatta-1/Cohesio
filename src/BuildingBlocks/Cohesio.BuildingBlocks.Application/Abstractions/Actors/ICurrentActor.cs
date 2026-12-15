@@ -1,6 +1,6 @@
 using Cohesio.BuildingBlocks.Domain.Identifiers;
 
-namespace Cohesio.BuildingBlocks.Application.Abstractions;
+namespace Cohesio.BuildingBlocks.Application.Abstractions.Actors;
 
 /// <summary>
 /// Provides access to the actor associated with the current operation.

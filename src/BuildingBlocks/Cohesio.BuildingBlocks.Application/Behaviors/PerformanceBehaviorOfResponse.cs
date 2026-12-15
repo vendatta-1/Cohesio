@@ -7,6 +7,11 @@ using Microsoft.Extensions.Options;
 
 namespace Cohesio.BuildingBlocks.Application.Behaviors;
 
+/// <summary>
+/// Logs a warning when a request returning a value exceeds its configured duration threshold.
+/// </summary>
+/// <typeparam name="TRequest">The request type being handled.</typeparam>
+/// <typeparam name="TResponse">The type of value returned by the request.</typeparam>
 public class PerformanceBehavior<TRequest, TResponse>
     : IPipelineBehavior<TRequest, Result<TResponse>>
     where TRequest : IRequest<Result<TResponse>>
@@ -14,6 +19,11 @@ public class PerformanceBehavior<TRequest, TResponse>
     private readonly ILogger<PerformanceBehavior<TRequest, TResponse>> _logger;
     private readonly PerformanceOptions _options;
 
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PerformanceBehavior{TRequest, TResponse}"/> class.
+    /// </summary>
+    /// <param name="logger">The logger used to report slow requests.</param>
+    /// <param name="options">The configured performance thresholds.</param>
     public PerformanceBehavior(
         ILogger<PerformanceBehavior<TRequest, TResponse>> logger,
         IOptions<PerformanceOptions> options)
@@ -22,6 +32,13 @@ public class PerformanceBehavior<TRequest, TResponse>
         _options = options.Value;
     }
 
+    /// <summary>
+    /// Measures request execution and logs a warning if its duration meets or exceeds the applicable threshold.
+    /// </summary>
+    /// <param name="request">The request being handled.</param>
+    /// <param name="next">The next pipeline step.</param>
+    /// <param name="cancellationToken">A token that can cancel the request.</param>
+    /// <returns>The result produced by the next pipeline step.</returns>
     public async Task<Result<TResponse>> Handle(
         TRequest request,
         RequestHandlerDelegate<Result<TResponse>> next,
@@ -51,6 +68,11 @@ public class PerformanceBehavior<TRequest, TResponse>
         }
     }
 
+    /// <summary>
+    /// Gets the threshold configured for this request, falling back to its query, command, or default threshold.
+    /// </summary>
+    /// <param name="requestName">The request's fully qualified type name.</param>
+    /// <returns>The threshold in milliseconds.</returns>
     private int GetThreshold(string requestName)
     {
         if (_options.RequestThresholds.TryGetValue(requestName, out var requestThreshold))
