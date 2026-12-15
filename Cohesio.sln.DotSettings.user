@@ -12,6 +12,13 @@
     &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.PagedResultTests.Zero_ShallNotPassForPageNumber&lt;/TestId&gt;
     &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.PagedResultTests.Zero_ShallNotPassForPageSize&lt;/TestId&gt;
     &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.PagedResultTests&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Messaging.MessagingContractTests.CommandAndQueryContracts_ShouldUseResultResponseTypes&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Messaging.MessagingContractTests&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.LoggingBehaviorTests.GenericBehavior_ShouldLogSuccessfulExecutionWithoutRequestPayload&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.LoggingBehaviorTests&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.PerformanceBehaviorTests&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.ValidationBehaviorTests&lt;/TestId&gt;
+    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ValidationErrorTests&lt;/TestId&gt;
   &lt;/TestAncestor&gt;
 &lt;/SessionState&gt;</s:String>
 	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=58c56b00_002Df81e_002D48fd_002Da74f_002Dc8e84271fcf4/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Continuous Testing" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
