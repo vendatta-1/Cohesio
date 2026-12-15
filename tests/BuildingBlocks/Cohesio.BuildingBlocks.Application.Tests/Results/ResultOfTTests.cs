@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 using Cohesio.BuildingBlocks.Application.Results;
 
 namespace Cohesio.BuildingBlocks.Application.Tests.Results;
@@ -76,5 +78,24 @@ public sealed class ResultOfTTests
     {
         Assert.Throws<ArgumentNullException>(
             () => Result.Failure<string>(null!));
+    }
+
+    [Fact]
+    public void Failure_WithValidationErrors_ShouldKeepAnImmutableCopy()
+    {
+        var error = Error.Validation(TestErrorCodes.GeneralFailure, "Input is invalid.");
+        var validationError = new ValidationError(
+            TestErrorCodes.GeneralFailure,
+            "Name is required.",
+            "Name");
+        var validationErrors = new List<ValidationError> { validationError };
+
+        var result = Result.Failure<string>(error, validationErrors);
+        validationErrors.Clear();
+
+        Assert.Single(result.ValidationErrors);
+        Assert.Equal(validationError, result.ValidationErrors[0]);
+        Assert.Throws<NotSupportedException>(
+            () => ((IList<ValidationError>)result.ValidationErrors).Add(validationError));
     }
 }
