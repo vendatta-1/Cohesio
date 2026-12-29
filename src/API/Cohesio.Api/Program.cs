@@ -23,8 +23,17 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Scalar.AspNetCore;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Host.UseSerilog((context, services, loggerConfiguration) =>
+{
+    loggerConfiguration
+        .ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext();
+});
 
 var controlPlaneConnectionString = builder.Configuration.GetConnectionString("ControlPlane")
     ?? throw new InvalidOperationException("Connection string 'ConnectionStrings:ControlPlane' is required.");
@@ -71,6 +80,17 @@ builder.Services.AddHealthChecks()
 var app = builder.Build();
 
 app.UseBuildingBlocksPresentation();
+app.UseSerilogRequestLogging(options =>
+{
+    options.EnrichDiagnosticContext = (diagnosticContext, httpContext) =>
+    {
+        if (httpContext.Items.TryGetValue("X-Correlation-Id", out var correlationId) && correlationId is not null)
+            diagnosticContext.Set("CorrelationId", correlationId);
+
+        if (httpContext.Items.TryGetValue("X-Request-Id", out var requestId) && requestId is not null)
+            diagnosticContext.Set("RequestId", requestId);
+    };
+});
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();

@@ -33,6 +33,19 @@ services:
       timeout: 3s
       retries: 10
 
+  seq:
+    image: datalust/seq:2024.3
+    container_name: cohesio-seq
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      SEQ_FIRSTRUN_NOAUTHENTICATION: "true"
+    ports:
+      - "127.0.0.1:${SEQ_UI_PORT:-5341}:80"
+      - "127.0.0.1:${SEQ_INGESTION_PORT:-5342}:5341"
+    volumes:
+      - cohesio_seq_data:/data
+
   api:
     build:
       context: .
@@ -50,12 +63,19 @@ services:
       ConnectionStrings__ControlPlane: Host=postgres;Port=5432;Database=${POSTGRES_CONTROL_PLANE_DB:-cohesio_control_plane};Username=${POSTGRES_USER:-cohesio_dev};Password=${POSTGRES_PASSWORD:-cohesio_dev_password}
       ConnectionStrings__AcademyDefault: Host=postgres;Port=5432;Database=${POSTGRES_ACADEMY_DB:-cohesio_academy_dev};Username=${POSTGRES_USER:-cohesio_dev};Password=${POSTGRES_PASSWORD:-cohesio_dev_password}
       ConnectionStrings__Redis: redis:6379
+      Serilog__WriteTo__File__Args__path: /app/logs/cohesio-.log
+      Serilog__WriteTo__Seq__Args__serverUrl: http://seq:5341
+      Serilog__WriteTo__Seq__Args__apiKey: ${SEQ_API_KEY:-}
       Cohesio__Iam__Authentication__Platform__SigningKey: ${COHESIO_PLATFORM_JWT_KEY:-DEV_ONLY_PLATFORM_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!}
       Cohesio__Iam__Authentication__Tenant__SigningKey: ${COHESIO_TENANT_JWT_KEY:-DEV_ONLY_TENANT_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!!}
       Cohesio__Iam__Authentication__Academy__SigningKey: ${COHESIO_ACADEMY_JWT_KEY:-DEV_ONLY_ACADEMY_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!}
+    volumes:
+      - cohesio_api_logs:/app/logs
     ports:
       - "127.0.0.1:${API_PORT:-5080}:8080"
 
 volumes:
   cohesio_postgres_data:
   cohesio_redis_data:
+  cohesio_seq_data:
+  cohesio_api_logs:

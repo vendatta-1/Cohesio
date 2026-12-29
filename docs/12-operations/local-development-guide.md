@@ -31,6 +31,7 @@
      - `cohesio_control_plane` (Control Plane: `platform_iam` + `tenant_iam` schemas)
      - `cohesio_academy_dev` (Academy Data Plane: `academy_iam` schema)
    - `cohesio-redis` (`redis:7.4-alpine`, `127.0.0.1:6379`) with AOF persistence enabled.
+   - `cohesio-seq` (`datalust/seq:2024.3`, UI at `http://localhost:5341`, ingestion at `http://localhost:5342`) for structured log inspection.
 
 3. Verify container health:
    ```bash
@@ -74,6 +75,8 @@ dotnet run --project src/API/Cohesio.Api/Cohesio.Api.csproj
 - **Scalar Interactive UI:** `http://localhost:5080/scalar/v1`
 - **OpenAPI 3.1 JSON:** `http://localhost:5080/openapi/v1.json`
 - **Live Health Check (PostgreSQL Control Plane + Academy DB + Redis):** `http://localhost:5080/health`
+- **Seq Structured Logs UI:** `http://localhost:5341`
+- **Rolling File Logs:** `logs/cohesio-YYYYMMDD.log` (host) or named Docker volume `cohesio_api_logs` (`/app/logs/cohesio-YYYYMMDD.log`)
 
 ### Option B — Full Stack in Docker Compose
 ```bash
