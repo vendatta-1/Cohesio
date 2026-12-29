@@ -1,0 +1,472 @@
+.
+├── Cohesio.IAM.Application
+│   ├── Academy
+│   │   ├── Accounts
+│   │   ├── Authentication
+│   │   ├── Permissions
+│   │   └── Roles
+│   ├── bin
+│   │   └── Debug
+│   ├── Cohesio.IAM.Application.csproj
+│   ├── obj
+│   │   ├── Cohesio.IAM.Application.csproj.nuget.dgspec.json
+│   │   ├── Cohesio.IAM.Application.csproj.nuget.g.props
+│   │   ├── Cohesio.IAM.Application.csproj.nuget.g.targets
+│   │   ├── Debug
+│   │   ├── project.assets.json
+│   │   ├── project.nuget.cache
+│   │   ├── project.packagespec.json
+│   │   ├── rider.project.model.nuget.info
+│   │   └── rider.project.restore.info
+│   ├── Platform
+│   │   ├── Accounts
+│   │   ├── Authentication
+│   │   ├── Permissions
+│   │   └── Roles
+│   ├── Shared
+│   │   ├── Abstractions
+│   │   └── Services
+│   └── Tenant
+│       ├── Accounts
+│       ├── Authentication
+│       ├── Permissions
+│       └── Roles
+├── Cohesio.IAM.Domain
+│   ├── Academy
+│   │   ├── Entities
+│   │   ├── Enums
+│   │   └── Events
+│   ├── bin
+│   │   └── Debug
+│   ├── Cohesio.IAM.Domain.csproj
+│   ├── obj
+│   │   ├── Cohesio.IAM.Domain.csproj.nuget.dgspec.json
+│   │   ├── Cohesio.IAM.Domain.csproj.nuget.g.props
+│   │   ├── Cohesio.IAM.Domain.csproj.nuget.g.targets
+│   │   ├── Debug
+│   │   ├── project.assets.json
+│   │   ├── project.nuget.cache
+│   │   ├── project.packagespec.json
+│   │   ├── rider.project.model.nuget.info
+│   │   └── rider.project.restore.info
+│   ├── Platform
+│   │   ├── Entities
+│   │   ├── Enums
+│   │   └── Events
+│   ├── Shared
+│   │   ├── Accounts
+│   │   ├── Permissions
+│   │   ├── Roles
+│   │   └── ValueObjects
+│   └── Tenant
+│       ├── Entities
+│       ├── Enums
+│       └── Events
+├── Cohesio.IAM.Infrastructure
+│   ├── Academy
+│   │   ├── Authentication
+│   │   └── Persistence
+│   ├── bin
+│   │   └── Debug
+│   ├── Cohesio.IAM.Infrastructure.csproj
+│   ├── obj
+│   │   ├── Cohesio.IAM.Infrastructure.csproj.nuget.dgspec.json
+│   │   ├── Cohesio.IAM.Infrastructure.csproj.nuget.g.props
+│   │   ├── Cohesio.IAM.Infrastructure.csproj.nuget.g.targets
+│   │   ├── Debug
+│   │   ├── project.assets.json
+│   │   ├── project.nuget.cache
+│   │   ├── project.packagespec.json
+│   │   ├── rider.project.model.nuget.info
+│   │   └── rider.project.restore.info
+│   ├── Platform
+│   │   ├── Authentication
+│   │   └── Persistence
+│   ├── Shared
+│   │   ├── Security
+│   │   └── Services
+│   └── Tenant
+│       ├── Authentication
+│       └── Persistence
+├── Cohesio.IAM.Presentation
+│   ├── Academy
+│   ├── bin
+│   │   └── Debug
+│   ├── Cohesio.IAM.Presentation.csproj
+│   ├── obj
+│   │   ├── Cohesio.IAM.Presentation.csproj.nuget.dgspec.json
+│   │   ├── Cohesio.IAM.Presentation.csproj.nuget.g.props
+│   │   ├── Cohesio.IAM.Presentation.csproj.nuget.g.targets
+│   │   ├── Debug
+│   │   ├── project.assets.json
+│   │   ├── project.nuget.cache
+│   │   ├── project.packagespec.json
+│   │   ├── rider.project.model.nuget.info
+│   │   └── rider.project.restore.info
+│   ├── Platform
+│   ├── Shared
+│   └── Tenant
+├── Cohesio.sln.DotSettings.user
+├── Cohesio.slnx
+├── docs
+│   ├── 00-governance
+│   │   └── documentation-governance.md
+│   ├── 01-product
+│   │   ├── glossary.md
+│   │   ├── scope.md
+│   │   └── vision.md
+│   ├── 02-requirements
+│   │   ├── change-history
+│   │   ├── master-srs
+│   │   └── modules
+│   ├── 03-architecture
+│   │   ├── academy-iam-architecture.md
+│   │   ├── academy-iam-integration-contracts.md
+│   │   ├── application-pipeline-behaviors-standard.md
+│   │   ├── architecture-overview.md
+│   │   ├── authorization-model.md
+│   │   ├── building-blocks-implementation-and-dependency-standard.md
+│   │   ├── building-blocks-infrastructure.md
+│   │   ├── catalog-curriculum-integration-contracts.md
+│   │   ├── catalog-curriculum-persistence-consistency.md
+│   │   ├── course-offerings-integration-contracts.md
+│   │   ├── course-offerings-persistence-consistency.md
+│   │   ├── decisions
+│   │   ├── diagrams
+│   │   ├── domain-events-and-dispatch-standard.md
+│   │   ├── entity-aggregate-auditing-standard.md
+│   │   ├── exception-handling-and-error-infrastructure-standard.md
+│   │   ├── iam-development-baseline.md
+│   │   ├── iam-module-boundaries.md
+│   │   ├── iam-people-integration.md
+│   │   ├── outbox-and-inbox-implementation-standard.md
+│   │   ├── payment-provider-integration.md
+│   │   ├── platform-iam-architecture.md
+│   │   ├── platform-iam-integration-contracts.md
+│   │   ├── result-error-handling-standard.md
+│   │   ├── saas-operating-model.md
+│   │   ├── shared-building-blocks-architecture.md
+│   │   ├── shared-cross-cutting-execution-standard.md
+│   │   ├── subscription-tenancy-integration.md
+│   │   ├── technical-baseline
+│   │   ├── tenant-iam-architecture.md
+│   │   ├── tenant-iam-integration-contracts.md
+│   │   └── unit-of-work-and-transaction-management-standard.md
+│   ├── 04-application
+│   │   ├── catalog-curriculum-application-workflows.md
+│   │   └── course-offerings-application-workflows.md
+│   ├── 05-domain
+│   │   ├── academy-iam-domain-model.md
+│   │   ├── academy-iam-lifecycle.md
+│   │   ├── building-blocks-domain-model.md
+│   │   ├── business-rules
+│   │   ├── catalog-curriculum-domain-model.md
+│   │   ├── catalog-curriculum-lifecycle.md
+│   │   ├── course-offerings-domain-model.md
+│   │   ├── entities
+│   │   ├── people-domain-model.md
+│   │   ├── people-lifecycle-and-identity-resolution.md
+│   │   ├── platform-iam-domain-model.md
+│   │   ├── platform-iam-lifecycle.md
+│   │   ├── README.md
+│   │   ├── relationships
+│   │   ├── subscription-billing-domain-model.md
+│   │   ├── subscription-billing-lifecycle.md
+│   │   ├── tenancy-domain-model.md
+│   │   ├── tenancy-lifecycle-and-domain-management.md
+│   │   ├── tenant-iam-domain-model.md
+│   │   └── tenant-iam-lifecycle.md
+│   ├── 06-security
+│   │   ├── academy-iam-authorization-catalog.md
+│   │   ├── academy-iam-security-model.md
+│   │   ├── modules
+│   │   ├── platform-iam-authorization-catalog.md
+│   │   ├── platform-iam-security-model.md
+│   │   ├── technical-baseline
+│   │   ├── tenant-iam-authorization-catalog.md
+│   │   └── tenant-iam-security-model.md
+│   ├── 07-api
+│   │   ├── academy-iam-api-contract.md
+│   │   ├── platform-iam-api-contract.md
+│   │   └── tenant-iam-api-contract.md
+│   ├── 08-data
+│   │   ├── academy-iam-data-model.md
+│   │   ├── platform-iam-data-model.md
+│   │   └── tenant-iam-data-model.md
+│   ├── 09-engineering
+│   │   ├── academy-iam-implementation-plan.md
+│   │   ├── building-blocks
+│   │   ├── building-blocks-decisions.md
+│   │   ├── platform-iam-implementation-plan.md
+│   │   └── tenant-iam-implementation-plan.md
+│   ├── 10-testing
+│   │   ├── academy-iam-testing-strategy.md
+│   │   ├── catalog-curriculum-testing-strategy.md
+│   │   ├── course-offerings-testing-strategy.md
+│   │   ├── platform-iam-testing-strategy.md
+│   │   ├── technical-baseline
+│   │   └── tenant-iam-testing-strategy.md
+│   ├── 11-learning
+│   │   └── README.md
+│   ├── 12-operations
+│   │   ├── README.md
+│   │   └── technical-baseline
+│   ├── 13-references
+│   ├── architecture
+│   ├── engineering
+│   └── README.md
+├── .git
+│   ├── COMMIT_EDITMSG
+│   ├── config
+│   ├── description
+│   ├── HEAD
+│   ├── hooks
+│   │   ├── applypatch-msg.sample
+│   │   ├── commit-msg.sample
+│   │   ├── fsmonitor-watchman.sample
+│   │   ├── post-update.sample
+│   │   ├── pre-applypatch.sample
+│   │   ├── pre-commit.sample
+│   │   ├── pre-merge-commit.sample
+│   │   ├── prepare-commit-msg.sample
+│   │   ├── pre-push.sample
+│   │   ├── pre-rebase.sample
+│   │   ├── pre-receive.sample
+│   │   ├── push-to-checkout.sample
+│   │   ├── sendemail-validate.sample
+│   │   └── update.sample
+│   ├── index
+│   ├── info
+│   │   └── exclude
+│   ├── logs
+│   │   ├── HEAD
+│   │   └── refs
+│   ├── objects
+│   │   ├── 00
+│   │   ├── 01
+│   │   ├── 02
+│   │   ├── 03
+│   │   ├── 04
+│   │   ├── 06
+│   │   ├── 07
+│   │   ├── 08
+│   │   ├── 09
+│   │   ├── 0b
+│   │   ├── 0d
+│   │   ├── 0e
+│   │   ├── 0f
+│   │   ├── 12
+│   │   ├── 13
+│   │   ├── 18
+│   │   ├── 1a
+│   │   ├── 1b
+│   │   ├── 1d
+│   │   ├── 1e
+│   │   ├── 1f
+│   │   ├── 20
+│   │   ├── 22
+│   │   ├── 23
+│   │   ├── 24
+│   │   ├── 25
+│   │   ├── 27
+│   │   ├── 28
+│   │   ├── 29
+│   │   ├── 2a
+│   │   ├── 2d
+│   │   ├── 2e
+│   │   ├── 31
+│   │   ├── 33
+│   │   ├── 34
+│   │   ├── 36
+│   │   ├── 38
+│   │   ├── 39
+│   │   ├── 3a
+│   │   ├── 3d
+│   │   ├── 3e
+│   │   ├── 3f
+│   │   ├── 40
+│   │   ├── 43
+│   │   ├── 44
+│   │   ├── 45
+│   │   ├── 46
+│   │   ├── 47
+│   │   ├── 48
+│   │   ├── 49
+│   │   ├── 4b
+│   │   ├── 4c
+│   │   ├── 4d
+│   │   ├── 51
+│   │   ├── 52
+│   │   ├── 53
+│   │   ├── 54
+│   │   ├── 55
+│   │   ├── 56
+│   │   ├── 58
+│   │   ├── 59
+│   │   ├── 5b
+│   │   ├── 5c
+│   │   ├── 5d
+│   │   ├── 5e
+│   │   ├── 5f
+│   │   ├── 61
+│   │   ├── 63
+│   │   ├── 65
+│   │   ├── 66
+│   │   ├── 67
+│   │   ├── 68
+│   │   ├── 69
+│   │   ├── 6a
+│   │   ├── 6d
+│   │   ├── 6e
+│   │   ├── 6f
+│   │   ├── 71
+│   │   ├── 72
+│   │   ├── 73
+│   │   ├── 74
+│   │   ├── 78
+│   │   ├── 79
+│   │   ├── 7a
+│   │   ├── 7b
+│   │   ├── 7c
+│   │   ├── 7e
+│   │   ├── 80
+│   │   ├── 81
+│   │   ├── 82
+│   │   ├── 83
+│   │   ├── 84
+│   │   ├── 86
+│   │   ├── 87
+│   │   ├── 89
+│   │   ├── 8a
+│   │   ├── 8b
+│   │   ├── 8c
+│   │   ├── 8e
+│   │   ├── 92
+│   │   ├── 93
+│   │   ├── 94
+│   │   ├── 95
+│   │   ├── 9a
+│   │   ├── 9c
+│   │   ├── 9e
+│   │   ├── 9f
+│   │   ├── a0
+│   │   ├── a1
+│   │   ├── a3
+│   │   ├── a4
+│   │   ├── a5
+│   │   ├── a8
+│   │   ├── a9
+│   │   ├── ab
+│   │   ├── ad
+│   │   ├── b0
+│   │   ├── b1
+│   │   ├── b2
+│   │   ├── b4
+│   │   ├── b5
+│   │   ├── b8
+│   │   ├── ba
+│   │   ├── bb
+│   │   ├── bf
+│   │   ├── c0
+│   │   ├── c1
+│   │   ├── c3
+│   │   ├── c5
+│   │   ├── c6
+│   │   ├── c7
+│   │   ├── c8
+│   │   ├── ca
+│   │   ├── cc
+│   │   ├── cd
+│   │   ├── d0
+│   │   ├── d1
+│   │   ├── d5
+│   │   ├── d6
+│   │   ├── d9
+│   │   ├── db
+│   │   ├── dc
+│   │   ├── dd
+│   │   ├── df
+│   │   ├── e0
+│   │   ├── e1
+│   │   ├── e4
+│   │   ├── e5
+│   │   ├── e7
+│   │   ├── e9
+│   │   ├── ed
+│   │   ├── ee
+│   │   ├── ef
+│   │   ├── f0
+│   │   ├── f2
+│   │   ├── f4
+│   │   ├── f5
+│   │   ├── f8
+│   │   ├── fa
+│   │   ├── fb
+│   │   ├── fe
+│   │   ├── info
+│   │   └── pack
+│   ├── packed-refs
+│   └── refs
+│       ├── heads
+│       ├── remotes
+│       └── tags
+├── .gitignore
+├── global.json
+├── .idea
+│   ├── .gitignore
+│   ├── .idea.Cohesio
+│   │   └── .idea
+│   ├── indexLayout.xml
+│   ├── inspectionProfiles
+│   │   └── Project_Default.xml
+│   ├── material_theme_project_new.xml
+│   ├── projectSettingsUpdater.xml
+│   ├── vcs.xml
+│   └── workspace.xml
+├── LICENSE
+├── ProjectLearning
+│   ├── bin
+│   │   └── Debug
+│   ├── obj
+│   │   ├── Debug
+│   │   ├── project.assets.json
+│   │   ├── ProjectLearning.csproj.nuget.dgspec.json
+│   │   ├── ProjectLearning.csproj.nuget.g.props
+│   │   ├── ProjectLearning.csproj.nuget.g.targets
+│   │   ├── project.nuget.cache
+│   │   ├── project.packagespec.json
+│   │   ├── rider.project.model.nuget.info
+│   │   └── rider.project.restore.info
+│   ├── Program.cs
+│   └── ProjectLearning.csproj
+├── README.md
+├── src
+│   ├── BuildingBlocks
+│   │   ├── building-blocks-structure.md
+│   │   ├── Cohesio.BuildingBlocks.Application
+│   │   ├── Cohesio.BuildingBlocks.Domain
+│   │   ├── Cohesio.BuildingBlocks.Infrastructure
+│   │   └── Cohesio.BuildingBlocks.Presentation
+│   └── IAM
+│       ├── Cohesio.IAM.Application
+│       ├── Cohesio.IAM.Domain
+│       ├── Cohesio.IAM.Infrastructure
+│       └── Cohesio.IAM.Presentation
+├── tests
+│   ├── BuildingBlocks
+│   │   ├── Cohesio.BuildingBlocks.Application.Tests
+│   │   ├── Cohesio.BuildingBlocks.Architecture.Tests
+│   │   ├── Cohesio.BuildingBlocks.Domain.Tests
+│   │   ├── Cohesio.BuildingBlocks.Infrastructure.Tests
+│   │   └── Cohesio.BuildingBlocks.Presentation.Tests
+│   └── IAM
+│       ├── Cohesio.IAM.Application.Tests
+│       ├── Cohesio.IAM.Architecture.Tests
+│       ├── Cohesio.IAM.Domain.Tests
+│       ├── Cohesio.IAM.Infrastructure.Tests
+│       └── Cohesio.IAM.Presentation.Tests
+├── .vscode
+│   └── settings.json
+└── wh.txt
+
+310 directories, 160 files
