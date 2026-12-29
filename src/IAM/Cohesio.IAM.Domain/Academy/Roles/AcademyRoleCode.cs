@@ -1,0 +1,29 @@
+using System;
+using System.Text.RegularExpressions;
+using Cohesio.BuildingBlocks.Domain.Exceptions;
+
+namespace Cohesio.IAM.Domain.Academy.Roles;
+
+public sealed partial record AcademyRoleCode
+{
+    [GeneratedRegex(@"^[a-z][a-z0-9_-]{1,99}$", RegexOptions.Compiled)]
+    private static partial Regex CodePattern();
+
+    public string Value { get; }
+
+    public AcademyRoleCode(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+
+        var normalized = value.Trim().ToLowerInvariant();
+        if (!CodePattern().IsMatch(normalized))
+        {
+            throw new DomainRuleViolationException(
+                $"Academy role code '{value}' must start with a lowercase letter and contain only lowercase letters, digits, hyphens, or underscores (2-100 chars).");
+        }
+
+        Value = normalized;
+    }
+
+    public override string ToString() => Value;
+}

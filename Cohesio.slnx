@@ -6,6 +6,12 @@
     <Project Path="src/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure/Cohesio.BuildingBlocks.Infrastructure.csproj" />
     <Project Path="src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/Cohesio.BuildingBlocks.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/IAM/">
+    <Project Path="src/IAM/Cohesio.IAM.Application/Cohesio.IAM.Application.csproj" />
+    <Project Path="src/IAM/Cohesio.IAM.Domain/Cohesio.IAM.Domain.csproj" />
+    <Project Path="src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj" />
+    <Project Path="src/IAM/Cohesio.IAM.Presentation/Cohesio.IAM.Presentation.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/BuildingBlocks/">
     <Project Path="tests/BuildingBlocks/Cohesio.BuildingBlocks.Application.Tests/Cohesio.BuildingBlocks.Application.Tests.csproj" />
@@ -14,4 +20,12 @@
     <Project Path="tests/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure.Tests/Cohesio.BuildingBlocks.Infrastructure.Tests.csproj" />
     <Project Path="tests/BuildingBlocks/Cohesio.BuildingBlocks.Presentation.Tests/Cohesio.BuildingBlocks.Presentation.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/IAM/">
+    <Project Path="tests/IAM/Cohesio.IAM.Application.Tests/Cohesio.IAM.Application.Tests.csproj" />
+    <Project Path="tests/IAM/Cohesio.IAM.Architecture.Tests/Cohesio.IAM.Architecture.Tests.csproj" />
+    <Project Path="tests/IAM/Cohesio.IAM.Domain.Tests/Cohesio.IAM.Domain.Tests.csproj" />
+    <Project Path="tests/IAM/Cohesio.IAM.Infrastructure.Tests/Cohesio.IAM.Infrastructure.Tests.csproj" />
+    <Project Path="tests/IAM/Cohesio.IAM.Presentation.Tests/Cohesio.IAM.Presentation.Tests.csproj" />
+  </Folder>
+  <Project Path="ProjectLearning/ProjectLearning.csproj" />
 </Solution>

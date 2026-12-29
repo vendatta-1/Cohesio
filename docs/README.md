@@ -54,6 +54,13 @@ Security documentation is stored under `06-security/`.
 - Module authorization models belong in `modules/`.
 - Module authorization catalogs and security models remain at the security directory level unless a dedicated module structure is established.
 
+### Engineering Documentation
+
+Engineering implementation standards, versioned module implementation references, and changelogs are stored under `09-engineering/`:
+
+- `09-engineering/building-blocks/` — Shared BuildingBlocks implementation reference and [changelog](09-engineering/building-blocks/changelog.md).
+- `09-engineering/iam/` — Versioned IAM implementation reference (`current/`, `versions/`, and [changelog](09-engineering/iam/changelog.md)).
+
 ### Module Coverage
 
 The current documentation covers:

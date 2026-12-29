@@ -1,0 +1,6 @@
+using System;
+using Cohesio.BuildingBlocks.Application.Messaging;
+
+namespace Cohesio.IAM.Application.Platform.RoleAssignments.Activate;
+
+public sealed record ActivatePlatformRoleAssignmentCommand(Guid AssignmentId) : ICommand;
