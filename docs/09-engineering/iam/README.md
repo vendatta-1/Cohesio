@@ -1,7 +1,7 @@
 # Cohesio IAM Implementation Documentation
 
 **Document ID:** COH-ENG-IAM-README  
-**Current Version:** 1.1  
+**Current Version:** 1.2  
 **Status:** Under Review  
 **Date:** 2026-12-29  
 **Module:** IAM (`src/IAM/Cohesio.IAM.*`)  
@@ -28,7 +28,8 @@ docs/09-engineering/iam/
 │   └── iam-authentication-and-api.md  # Authentication flows, JWT isolation, MFA, and full endpoint catalog
 └── versions/
     ├── v1.0.md                        # Immutable published snapshot of IAM v1.0
-    └── v1.1.md                        # Immutable published snapshot of IAM v1.1 (Auth Security Hardening)
+    ├── v1.1.md                        # Immutable published snapshot of IAM v1.1 (Auth Security Hardening)
+    └── v1.2.md                        # Immutable published snapshot of IAM v1.2 (API Host, Scalar, Docker Postgres/Redis, Migrations)
 ```
 
 ---
@@ -52,7 +53,8 @@ docs/09-engineering/iam/
 - **Current Implementation Guide:** [iam-implementation-guide.md](current/iam-implementation-guide.md)
 - **Authentication & HTTP Endpoint Catalog:** [iam-authentication-and-api.md](current/iam-authentication-and-api.md)
 - **IAM Change History:** [changelog.md](changelog.md)
-- **Frozen Snapshots:** [versions/v1.1.md](versions/v1.1.md) (latest) · [versions/v1.0.md](versions/v1.0.md)
+- **Frozen Snapshots:** [versions/v1.2.md](versions/v1.2.md) (latest) · [versions/v1.1.md](versions/v1.1.md) · [versions/v1.0.md](versions/v1.0.md)
+- **Local Development & Docker Guide:** [12-operations/local-development-guide.md](../../12-operations/local-development-guide.md)
 - **BuildingBlocks Change History:** [building-blocks/changelog.md](../building-blocks/changelog.md)
 - **Domain Implementation Baseline:** [iam-domain-implementation-baseline.md](../iam-domain-implementation-baseline.md)
 - **Architectural Decisions:**

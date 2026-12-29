@@ -1,0 +1,61 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: cohesio-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cohesio_dev}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cohesio_dev_password}
+      POSTGRES_DB: ${POSTGRES_CONTROL_PLANE_DB:-cohesio_control_plane}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - cohesio_postgres_data:/var/lib/postgresql
+      - ./docker/postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init-databases.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cohesio_dev} -d ${POSTGRES_CONTROL_PLANE_DB:-cohesio_control_plane}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: cohesio-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - cohesio_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: src/API/Cohesio.Api/Dockerfile
+    container_name: cohesio-api
+    profiles: ["full"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__ControlPlane: Host=postgres;Port=5432;Database=${POSTGRES_CONTROL_PLANE_DB:-cohesio_control_plane};Username=${POSTGRES_USER:-cohesio_dev};Password=${POSTGRES_PASSWORD:-cohesio_dev_password}
+      ConnectionStrings__AcademyDefault: Host=postgres;Port=5432;Database=${POSTGRES_ACADEMY_DB:-cohesio_academy_dev};Username=${POSTGRES_USER:-cohesio_dev};Password=${POSTGRES_PASSWORD:-cohesio_dev_password}
+      ConnectionStrings__Redis: redis:6379
+      Cohesio__Iam__Authentication__Platform__SigningKey: ${COHESIO_PLATFORM_JWT_KEY:-DEV_ONLY_PLATFORM_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!}
+      Cohesio__Iam__Authentication__Tenant__SigningKey: ${COHESIO_TENANT_JWT_KEY:-DEV_ONLY_TENANT_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!!}
+      Cohesio__Iam__Authentication__Academy__SigningKey: ${COHESIO_ACADEMY_JWT_KEY:-DEV_ONLY_ACADEMY_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!}
+    ports:
+      - "127.0.0.1:${API_PORT:-5080}:8080"
+
+volumes:
+  cohesio_postgres_data:
+  cohesio_redis_data:

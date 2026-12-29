@@ -10,23 +10,34 @@ namespace Cohesio.BuildingBlocks.Presentation.Results;
 /// Centralizes mapping of Application <see cref="Result"/> and <see cref="Result{TValue}"/> outcomes
 /// into consistent ASP.NET Core HTTP responses and RFC 7807 ProblemDetails payloads.
 /// </summary>
-/// <remarks>
-/// Keeps HTTP status code knowledge strictly inside Presentation so the Application layer remains transport-agnostic.
-/// </remarks>
 public static class ResultHttpMapper
 {
-    /// <summary>Maps a non-generic <see cref="Result"/> to 204 No Content on success or a standardized ProblemDetails response on failure.</summary>
+    /// <summary>Maps a non-generic <see cref="Result"/> to 204 No Content on success or ProblemDetails on failure.</summary>
     public static IResult ToNoContentOrProblem(this Result result)
     {
         ArgumentNullException.ThrowIfNull(result);
         return result.IsSuccess ? Microsoft.AspNetCore.Http.Results.NoContent() : ToProblem(result);
     }
 
-    /// <summary>Maps a <see cref="Result{TValue}"/> to 200 OK on success or a standardized ProblemDetails response on failure.</summary>
+    /// <summary>Maps a non-generic <see cref="Result"/> to 202 Accepted on success or ProblemDetails on failure.</summary>
+    public static IResult ToAcceptedOrProblem(this Result result, string? uri = null)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.IsSuccess ? Microsoft.AspNetCore.Http.Results.Accepted(uri) : ToProblem(result);
+    }
+
+    /// <summary>Maps a <see cref="Result{TValue}"/> to 200 OK on success or ProblemDetails on failure.</summary>
     public static IResult ToOkOrProblem<TValue>(this Result<TValue> result)
     {
         ArgumentNullException.ThrowIfNull(result);
         return result.IsSuccess ? Microsoft.AspNetCore.Http.Results.Ok(result.Value) : ToProblem(result);
+    }
+
+    /// <summary>Maps a <see cref="Result{TValue}"/> to 202 Accepted on success or ProblemDetails on failure.</summary>
+    public static IResult ToAcceptedOrProblem<TValue>(this Result<TValue> result, string? uri = null)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        return result.IsSuccess ? Microsoft.AspNetCore.Http.Results.Accepted(uri, result.Value) : ToProblem(result);
     }
 
     /// <summary>Maps a creation <see cref="Result{TValue}"/> to 201 Created with a Location URI on success or ProblemDetails on failure.</summary>
@@ -62,6 +73,7 @@ public static class ResultHttpMapper
 
         var extensions = new Dictionary<string, object?>
         {
+            ["code"] = result.Error.Code,
             ["errorCode"] = result.Error.Code
         };
 

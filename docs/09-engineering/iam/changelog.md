@@ -7,6 +7,23 @@ All notable changes to the **IAM module** (`src/IAM/Cohesio.IAM.*`) — includin
 
 ---
 
+## v1.2 — 2026-12-29
+
+- **Status:** Under Review
+- **Snapshot:** [versions/v1.2.md](versions/v1.2.md)
+- **Related Docs:** [Local Development Guide](../../12-operations/local-development-guide.md), [BuildingBlocks Changelog](../building-blocks/changelog.md)
+
+### Added — `Cohesio.Api` Host, Scalar UI, Real PostgreSQL Migrations & Docker Compose
+- **What:** Created the `Cohesio.Api` composition root under `/src/API/Cohesio.Api`, wired Scalar (`Scalar.AspNetCore` `3.6.0` + `Microsoft.AspNetCore.OpenApi` `10.0.16`), added live PostgreSQL + Redis health checks, attached BuildingBlocks endpoint filters to IAM route groups, added Docker Compose (`postgres:18-alpine` + `redis:7.4-alpine`), and generated initial PostgreSQL EF Core migrations for all three IAM `DbContext`s.
+- **Why:** Transition Cohesio from unit/in-memory testing to a runnable real application backed by isolated Control Plane and Academy PostgreSQL databases and distributed Redis caching.
+- **How:**
+  - Created `src/API/Cohesio.Api/` (`Program.cs`, `Dockerfile`, `BearerSecuritySchemeTransformer`, `ConfigurationAcademyConnectionStringProvider`, `HostAcademyBranchValidator`, `PostgreSqlHealthCheck`, `RedisHealthCheck`, `appsettings*.json`).
+  - Added `RequestLoggingEndpointFilter` to Platform, Tenant, and Academy endpoint groups and `TenantContextHeaderEndpointFilter` to Tenant IAM in `IamEndpointRouteBuilderExtensions`.
+  - Added `docker-compose.yml`, `.env.example`, and `docker/postgres/init-databases.sql` initializing both `cohesio_control_plane` and `cohesio_academy_dev`.
+  - Generated real initial migrations under `Platform/Persistence/Migrations/`, `Tenant/Persistence/Migrations/`, and `Academy/Persistence/Migrations/`.
+
+---
+
 ## v1.1 — 2026-12-29
 
 - **Status:** Under Review

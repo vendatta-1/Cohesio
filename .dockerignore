@@ -1,0 +1,24 @@
+# Build outputs (never copy host bin/obj into Docker images, or host project.assets.json paths break restore!)
+**/bin/
+**/bin?Debug/
+**/bin?Release/
+**/obj/
+**/obj?Debug/
+**/obj?Release/
+**/out/
+
+# IDE, VCS, and local secrets
+.git/
+.gitignore
+.idea/
+.vs/
+.vscode/
+.env
+*.user
+*.suo
+
+# Non-runtime directories
+docs/
+tests/
+docker/
+ProjectLearning/

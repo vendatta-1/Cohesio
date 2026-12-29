@@ -7,6 +7,55 @@ This changelog tracks technical changes made to `src/BuildingBlocks/Cohesio.Buil
 
 ---
 
+## v1.3 — 2026-12-29
+
+- **Status:** Under Review
+- **Triggered By:** Full BuildingBlocks Completeness Audit & Real-Database Verification
+
+### Added — DDD `ValueObject` Base Class & Fixed `Entity<TId>` Hashing (`Domain`)
+- **What:** Added `ValueObject` abstract base class (`GetEqualityComponents()`, structural `Equals`, `GetHashCode`, `==`, `!=`), fixed `Entity<TId>.GetHashCode()` to include `Id` for persisted entities (`HashCode.Combine(GetType(), Id)`), and added `==` / `!=` operators on `Entity<TId>`.
+- **Why:** Fulfill the documented Domain Value Object foundation (`building-blocks/README.md §3.1`) and eliminate O(n) hash collisions when storing distinct entities in sets or dictionaries.
+- **How:** Created `Cohesio.BuildingBlocks.Domain/ValueObjects/ValueObject.cs` and updated `Entities/Entity.cs`.
+
+### Fixed & Completed — EF Core Idempotency Materialization, Configuration & SHA-256 Hasher (`Application` + `Infrastructure`)
+- **What:** Added private parameterless constructor to `IdempotencyRecord`, added `IdempotencyRequestHasher.ComputeSha256`, and added `IdempotencyRecordConfiguration` + `IdempotencyModelBuilderExtensions.ConfigureIdempotencyRecords(schema)`.
+- **Why:** EF Core could not materialize `IdempotencyRecord` without a parameterless constructor (since its public constructor requires `IClock`), and modules lacked a standard EF Core configuration enforcing the composite unique index on `(Key, Scope, ScopeId, OperationName)`.
+- **How:** Updated `IdempotencyRecord.cs`, added `IdempotencyRequestHasher.cs`, `IdempotencyRecordConfiguration.cs`, `IdempotencyModelBuilderExtensions.cs`, and end-to-end `IdempotencyStoreTests`.
+
+### Fixed — `AuditingSaveChangesInterceptor` Public/System Workflow Support (`Infrastructure`)
+- **What:** Updated `AuditingSaveChangesInterceptor` to allow saving `Added`/`Modified` entities whose Domain methods already explicitly populated UTC audit metadata (such as public student self-registration or email verification using a `System` actor) even when `ICurrentActor.Actor` is `null`, while continuing to fail closed if audit metadata is missing.
+- **Why:** Prevents runtime `InvalidOperationException` on legitimate unauthenticated public endpoints while preserving strict fail-closed auditing guarantees.
+- **How:** Checked `CreatedAtUtc`/`CreatedBy` and `ModifiedAtUtc`/`ModifiedBy` before demanding a non-null `ICurrentActor.Actor`, verified by `IdempotencyStoreTests`.
+
+### Enhanced — Validation Behaviors, Application DI Entry Point & Presentation Mapping (`Application` + `Presentation`)
+- **What:** Added `AddBuildingBlocksApplication(...)` (`Cohesio.BuildingBlocks.Application/DependencyInjection.cs`) registering `PaginationRequestValidator`, `PerformanceOptions`, and `AddBuildingBlocksPipelineBehaviors(...)`; split `ErrorValidationCode` and `ErrorValidationCodes` into dedicated single-type files; added zero-allocation fast-path when no FluentValidation validators are registered; added `ResultHttpMapper.ToAcceptedOrProblem()` (`202 Accepted`) and standardized `"code"` alongside `"errorCode"`; and added `IdempotencyHeaders.IdempotencyKey`.
+- **Why:** Enforce strict one-type-per-file conventions, remove per-request validator allocation overhead, and align `ProblemDetails` extensions with `GlobalExceptionHandler` and Cohesio API contracts.
+- **How:** Updated `ValidationBehavior.cs`, `ValidationBehaviorOfResult.cs`, `ResultHttpMapper.cs`, and added `ErrorValidationCode.cs`, `ErrorValidationCodes.cs`, and `IdempotencyHeaders.cs`.
+
+---
+
+## v1.2 — 2026-12-29
+
+- **Status:** Under Review
+- **Triggered By:** `Cohesio.Api` Host Composition, Real Redis Caching & HTTP Pipeline Standardization
+
+### Added — Distributed Caching Abstraction & Resilient Redis Service (`Application` + `Infrastructure`)
+- **What:** Added `ICacheService` + `CacheEntryOptions` in `Cohesio.BuildingBlocks.Application/Abstractions/Caching/` and `RedisCacheService` in `Cohesio.BuildingBlocks.Infrastructure/Caching/`, automatically registered by `AddRedisCache(...)`.
+- **Why:** Provide a typed, fail-open distributed caching contract backed by Redis (`redis:7.4-alpine`) for transient read caching while keeping durable auth/idempotency storage strictly in PostgreSQL.
+- **How:** Wrapped `IDistributedCache` with `System.Text.Json`, `GetOrCreateAsync<T>`, and resilient catch-and-log fallback on cache outages.
+
+### Added — Closed MediatR Pipeline Behavior Registration (`Application`)
+- **What:** Added `MediatRBehaviorRegistration.AddBuildingBlocksPipelineBehaviors(params Assembly[])`.
+- **Why:** BuildingBlocks behaviors target `IPipelineBehavior<TRequest, Result>` and `IPipelineBehavior<TRequest, Result<TResponse>>` (constrained closed response wrappers), which cannot be registered directly as open `IPipelineBehavior<,>` in Microsoft DI.
+- **How:** Scans module assemblies for concrete `IRequest<Result>` and `IRequest<Result<T>>` types and registers closed `LoggingBehavior`, `PerformanceBehavior`, and `ValidationBehavior` pipelines in order.
+
+### Added — Global Exception Handler, Correlation ID Middleware & Reusable Endpoint Filters (`Presentation`)
+- **What:** Added `GlobalExceptionHandler` (`IExceptionHandler`), `CorrelationIdMiddleware` (`X-Correlation-Id`, `X-Request-Id`), `RequestLoggingEndpointFilter`, `TenantContextHeaderEndpointFilter`, and `AddBuildingBlocksPresentation()` / `UseBuildingBlocksPresentation()`.
+- **Why:** Centralize RFC 7807 `ProblemDetails` error translation (never leaking stack traces or internal errors), end-to-end request correlation, and reusable Minimal API endpoint filters across all modules.
+- **How:** Placed shared HTTP pipeline components under `src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/{Exceptions,Middleware,Filters}/` and verified with unit tests.
+
+---
+
 ## v1.1 — 2026-12-29
 
 - **Status:** Under Review

@@ -1,5 +1,8 @@
 <Solution>
   <Folder Name="/src/" />
+  <Folder Name="/src/API/">
+    <Project Path="src/API/Cohesio.Api/Cohesio.Api.csproj" />
+  </Folder>
   <Folder Name="/src/BuildingBlocks/">
     <Project Path="src/BuildingBlocks/Cohesio.BuildingBlocks.Application/Cohesio.BuildingBlocks.Application.csproj" />
     <Project Path="src/BuildingBlocks/Cohesio.BuildingBlocks.Domain/Cohesio.BuildingBlocks.Domain.csproj" />

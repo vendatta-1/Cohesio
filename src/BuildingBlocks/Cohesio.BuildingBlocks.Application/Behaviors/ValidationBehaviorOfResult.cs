@@ -1,3 +1,7 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Results;
 using FluentValidation;
 using MediatR;
@@ -13,18 +17,24 @@ public sealed class ValidationBehavior<TRequest> : IPipelineBehavior<TRequest, R
 {
     private readonly IEnumerable<IValidator<TRequest>> _validators;
 
+    /// <summary>Initializes a new instance of <see cref="ValidationBehavior{TRequest}"/>.</summary>
     public ValidationBehavior(IEnumerable<IValidator<TRequest>> validators)
     {
         _validators = validators;
     }
 
+    /// <summary>Runs all configured validators and short-circuits with validation errors on failure.</summary>
     public async Task<Result> Handle(
         TRequest request,
         RequestHandlerDelegate<Result> next,
         CancellationToken cancellationToken)
     {
+        var validators = _validators as IValidator<TRequest>[] ?? _validators.ToArray();
+        if (validators.Length == 0)
+            return await next(cancellationToken);
+
         var results = await Task.WhenAll(
-            _validators.Select(v =>
+            validators.Select(v =>
                 v.ValidateAsync(
                     new ValidationContext<TRequest>(request),
                     cancellationToken)));

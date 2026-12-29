@@ -31,6 +31,14 @@ public sealed class IdempotencyRecord
 
     public string? FailureCode { get; private set; }
 
+    /// <summary>Parameterless constructor required by EF Core materialization.</summary>
+    private IdempotencyRecord()
+    {
+        Key = string.Empty;
+        OperationName = string.Empty;
+        RequestHash = string.Empty;
+    }
+
     public IdempotencyRecord(
         string key,
         IdempotencyScope scope,

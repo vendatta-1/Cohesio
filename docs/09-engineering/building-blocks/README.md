@@ -1,9 +1,10 @@
 # Cohesio BuildingBlocks
 
 **Document ID:** COH-ENG-BUILDINGBLOCKS-README
-**Version:** 1.0
-**Status:** Initial Implementation Standard
+**Version:** 1.3
+**Status:** Under Review
 **System:** Cohesio
+**Changelog:** [changelog.md](changelog.md)
 
 ---
 

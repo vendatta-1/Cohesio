@@ -1,3 +1,7 @@
+using System;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Actors;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Domain.Identifiers;
@@ -9,12 +13,15 @@ namespace Cohesio.BuildingBlocks.Infrastructure.Auditing;
 
 /// <summary>
 /// Populates standard UTC creation and modification audit metadata on tracked auditable entities before saving changes.
+/// Preserves explicit domain-populated audit metadata during unauthenticated system workflows (such as public registration
+/// or email verification) while failing closed if any entity lacks audit metadata and no current actor is resolved.
 /// </summary>
 public sealed class AuditingSaveChangesInterceptor(
     ILogger<AuditingSaveChangesInterceptor> logger,
     ICurrentActor currentActor,
     IClock clock) : SaveChangesInterceptor
 {
+    /// <inheritdoc />
     public override InterceptionResult<int> SavingChanges(
         DbContextEventData eventData,
         InterceptionResult<int> result)
@@ -23,6 +30,7 @@ public sealed class AuditingSaveChangesInterceptor(
         return base.SavingChanges(eventData, result);
     }
 
+    /// <inheritdoc />
     public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
         DbContextEventData eventData,
         InterceptionResult<int> result,
@@ -45,13 +53,6 @@ public sealed class AuditingSaveChangesInterceptor(
             return;
 
         var actor = currentActor.Actor;
-        if (actor is null)
-        {
-            logger.LogError("Attempted to save {Count} auditable entities without a resolved current actor.", entries.Count);
-            throw new InvalidOperationException(
-                "Cannot save auditable entities without a current actor.");
-        }
-
         var now = clock.UtcNow;
 
         foreach (var entry in entries)
@@ -59,17 +60,37 @@ public sealed class AuditingSaveChangesInterceptor(
             switch (entry.State)
             {
                 case EntityState.Added:
-                    if (entry.Entity.CreatedAtUtc == default && entry.Entity.CreatedBy is null)
+                    if (entry.Entity.CreatedAtUtc == default || entry.Entity.CreatedBy is null)
                     {
-                        entry.Entity.SetCreatedAudit(now, actor);
+                        if (actor is null)
+                            ThrowMissingActor(entries.Count);
+
+                        entry.Entity.SetCreatedAudit(now, actor!);
                     }
                     break;
 
                 case EntityState.Modified:
                     entry.Property(nameof(IAuditableEntity.CreatedAtUtc)).IsModified = false;
-                    entry.Entity.SetModifiedAudit(now, actor);
+
+                    if (actor is not null)
+                    {
+                        entry.Entity.SetModifiedAudit(now, actor);
+                    }
+                    else if (entry.Entity.ModifiedAtUtc is null || entry.Entity.ModifiedBy is null)
+                    {
+                        ThrowMissingActor(entries.Count);
+                    }
                     break;
             }
         }
+    }
+
+    private void ThrowMissingActor(int count)
+    {
+        logger.LogError(
+            "Attempted to save {Count} auditable entities without a resolved current actor or explicit domain audit metadata.",
+            count);
+        throw new InvalidOperationException(
+            "Cannot save auditable entities without a current actor.");
     }
 }

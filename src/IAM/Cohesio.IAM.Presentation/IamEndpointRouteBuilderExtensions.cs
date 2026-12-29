@@ -1,9 +1,11 @@
 using System;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Presentation.Academy;
 using Cohesio.IAM.Presentation.Platform;
 using Cohesio.IAM.Presentation.Tenant;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 
 namespace Cohesio.IAM.Presentation;
@@ -23,7 +25,8 @@ public static class IamEndpointRouteBuilderExtensions
     {
         ArgumentNullException.ThrowIfNull(endpoints);
 
-        var platformGroup = endpoints.MapGroup("/api/platform/v1");
+        var platformGroup = endpoints.MapGroup("/api/platform/v1")
+            .AddEndpointFilter<RequestLoggingEndpointFilter>();
         platformGroup.MapPlatformAuthEndpoints();
 
         var platformProtected = platformGroup.MapGroup(string.Empty)
@@ -34,7 +37,9 @@ public static class IamEndpointRouteBuilderExtensions
         platformProtected.MapPlatformDelegationEndpoints();
         platformProtected.MapPlatformAuthorizationEndpoints();
 
-        var tenantGroup = endpoints.MapGroup("/api/v1/tenant-iam");
+        var tenantGroup = endpoints.MapGroup("/api/v1/tenant-iam")
+            .AddEndpointFilter<RequestLoggingEndpointFilter>()
+            .AddEndpointFilter<TenantContextHeaderEndpointFilter>();
         tenantGroup.MapTenantAuthEndpoints();
 
         var tenantProtected = tenantGroup.MapGroup(string.Empty)
@@ -46,7 +51,8 @@ public static class IamEndpointRouteBuilderExtensions
         tenantProtected.MapTenantDelegationEndpoints();
         tenantProtected.MapTenantAuthorizationEndpoints();
 
-        var academyGroup = endpoints.MapGroup("/api/v1/academy/iam");
+        var academyGroup = endpoints.MapGroup("/api/v1/academy/iam")
+            .AddEndpointFilter<RequestLoggingEndpointFilter>();
         academyGroup.MapAcademyAuthEndpoints();
 
         var academyProtected = academyGroup.MapGroup(string.Empty)

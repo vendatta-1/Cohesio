@@ -1,7 +1,7 @@
 # Cohesio IAM Implementation Guide
 
 **Document ID:** COH-ENG-IAM-GUIDE  
-**Version:** 1.1  
+**Version:** 1.2  
 **Status:** Under Review  
 **Date:** 2026-12-29  
 **Module:** IAM (`src/IAM/Cohesio.IAM.*`)  
