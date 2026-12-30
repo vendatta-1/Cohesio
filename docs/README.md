@@ -54,12 +54,15 @@ Security documentation is stored under `06-security/`.
 - Module authorization models belong in `modules/`.
 - Module authorization catalogs and security models remain at the security directory level unless a dedicated module structure is established.
 
-### Engineering Documentation
+### Engineering & Implemented Reference Documentation
 
-Engineering implementation standards, versioned module implementation references, and changelogs are stored under `09-engineering/`:
+Versioned implementation references, implemented database schemas, application use-case catalogs, operations runbooks, and changelogs:
 
-- `09-engineering/building-blocks/` — Shared BuildingBlocks implementation reference and [changelog](09-engineering/building-blocks/changelog.md).
-- `09-engineering/iam/` — Versioned IAM implementation reference (`current/`, `versions/`, and [changelog](09-engineering/iam/changelog.md)).
+- `04-application/iam-application-workflows.md` — [Implemented IAM Application Use Cases & Prioritized Backlog](04-application/iam-application-workflows.md) (107 Commands & Queries + 3 Authorization Evaluators).
+- `08-data/iam-implemented-database-schema.md` — [Implemented IAM PostgreSQL Schema & ER Diagrams](08-data/iam-implemented-database-schema.md) (41 tables across `platform_iam`, `tenant_iam`, `academy_iam`).
+- `09-engineering/building-blocks/` — Shared BuildingBlocks implementation reference and [changelog](09-engineering/building-blocks/changelog.md) (`v1.3`).
+- `09-engineering/iam/` — Versioned IAM implementation reference (`current/`, `versions/`, and [changelog](09-engineering/iam/changelog.md), `v1.3`).
+- `12-operations/local-development-guide.md` — [Local Development, Docker Compose (Postgres 18 / Redis 7.4 / Seq), Migrations & Scalar Guide](12-operations/local-development-guide.md).
 
 ### Module Coverage
 

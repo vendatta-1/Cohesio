@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Tenant.Memberships;
 using Cohesio.IAM.Application.Tenant.Memberships.Activate;
@@ -9,6 +11,8 @@ using Cohesio.IAM.Application.Tenant.Memberships.GetById;
 using Cohesio.IAM.Application.Tenant.Memberships.Reactivate;
 using Cohesio.IAM.Application.Tenant.Memberships.Revoke;
 using Cohesio.IAM.Application.Tenant.Memberships.Suspend;
+using Cohesio.IAM.Domain.Tenant.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -33,7 +37,10 @@ public static class TenantMembershipEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/v1/tenant-iam/memberships/{id}");
-        }).WithName("CreateTenantMembership");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersManage)
+        .WithIdempotency(IdempotencyScope.Tenant, "tenant.memberships.create")
+        .WithName("CreateTenantMembership");
 
         group.MapGet("/{membershipId:guid}", async (
             Guid membershipId,
@@ -42,7 +49,9 @@ public static class TenantMembershipEndpoints
         {
             var result = await sender.Send(new GetTenantMembershipByIdQuery(membershipId), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("GetTenantMembershipById");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersRead)
+        .WithName("GetTenantMembershipById");
 
         group.MapPost("/{membershipId:guid}/activate", async (
             Guid membershipId,
@@ -51,7 +60,9 @@ public static class TenantMembershipEndpoints
         {
             var result = await sender.Send(new ActivateTenantMembershipCommand(membershipId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("ActivateTenantMembership");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersActivate)
+        .WithName("ActivateTenantMembership");
 
         group.MapPost("/{membershipId:guid}/suspend", async (
             Guid membershipId,
@@ -60,7 +71,9 @@ public static class TenantMembershipEndpoints
         {
             var result = await sender.Send(new SuspendTenantMembershipCommand(membershipId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("SuspendTenantMembership");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersSuspend)
+        .WithName("SuspendTenantMembership");
 
         group.MapPost("/{membershipId:guid}/reactivate", async (
             Guid membershipId,
@@ -69,7 +82,9 @@ public static class TenantMembershipEndpoints
         {
             var result = await sender.Send(new ReactivateTenantMembershipCommand(membershipId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("ReactivateTenantMembership");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersActivate)
+        .WithName("ReactivateTenantMembership");
 
         group.MapPost("/{membershipId:guid}/revoke", async (
             Guid membershipId,
@@ -79,7 +94,9 @@ public static class TenantMembershipEndpoints
         {
             var result = await sender.Send(new RevokeTenantMembershipCommand(membershipId, request?.Reason), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RevokeTenantMembership");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersRevoke)
+        .WithName("RevokeTenantMembership");
 
         return group;
     }

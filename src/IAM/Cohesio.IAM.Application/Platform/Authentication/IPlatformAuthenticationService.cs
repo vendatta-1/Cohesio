@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Results;
+using Cohesio.BuildingBlocks.Domain.Identifiers;
 using Cohesio.IAM.Application.Authentication;
 
 namespace Cohesio.IAM.Application.Platform.Authentication;
@@ -127,5 +128,17 @@ public interface IPlatformAuthenticationService
     Task<Result> RevokeSessionAsync(
         Guid operatorId,
         Guid sessionId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically provisions a new <c>PlatformIdentityUser</c> with hashed credentials and a linked
+    /// <c>PlatformOperator</c> domain aggregate.
+    /// </summary>
+    Task<Result<Guid>> ProvisionOperatorAsync(
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference actor,
         CancellationToken cancellationToken = default);
 }

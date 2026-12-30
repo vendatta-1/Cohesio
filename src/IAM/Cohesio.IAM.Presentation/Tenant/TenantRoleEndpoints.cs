@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Tenant.Roles;
 using Cohesio.IAM.Application.Tenant.Roles.AddPermission;
@@ -8,6 +10,8 @@ using Cohesio.IAM.Application.Tenant.Roles.Create;
 using Cohesio.IAM.Application.Tenant.Roles.Deactivate;
 using Cohesio.IAM.Application.Tenant.Roles.GetById;
 using Cohesio.IAM.Application.Tenant.Roles.RemovePermission;
+using Cohesio.IAM.Domain.Tenant.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -32,7 +36,10 @@ public static class TenantRoleEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/v1/tenant-iam/roles/{id}");
-        }).WithName("CreateTenantRole");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesManage)
+        .WithIdempotency(IdempotencyScope.Tenant, "tenant.roles.create")
+        .WithName("CreateTenantRole");
 
         group.MapGet("/{roleId:guid}", async (
             Guid roleId,
@@ -41,7 +48,9 @@ public static class TenantRoleEndpoints
         {
             var result = await sender.Send(new GetTenantRoleByIdQuery(roleId), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("GetTenantRoleById");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesRead)
+        .WithName("GetTenantRoleById");
 
         group.MapPost("/{roleId:guid}/permissions", async (
             Guid roleId,
@@ -51,7 +60,9 @@ public static class TenantRoleEndpoints
         {
             var result = await sender.Send(new AddPermissionToTenantRoleCommand(roleId, request.PermissionCode), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("AddPermissionToTenantRole");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesManage)
+        .WithName("AddPermissionToTenantRole");
 
         group.MapDelete("/{roleId:guid}/permissions/{permissionId:guid}", async (
             Guid roleId,
@@ -61,7 +72,9 @@ public static class TenantRoleEndpoints
         {
             var result = await sender.Send(new RemovePermissionFromTenantRoleCommand(roleId, permissionId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RemovePermissionFromTenantRole");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesManage)
+        .WithName("RemovePermissionFromTenantRole");
 
         group.MapPost("/{roleId:guid}/deactivate", async (
             Guid roleId,
@@ -70,7 +83,9 @@ public static class TenantRoleEndpoints
         {
             var result = await sender.Send(new DeactivateTenantRoleCommand(roleId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("DeactivateTenantRole");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesManage)
+        .WithName("DeactivateTenantRole");
 
         return group;
     }

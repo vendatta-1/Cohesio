@@ -1,4 +1,8 @@
 using System;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Application.Abstractions.Inbox;
+using Cohesio.BuildingBlocks.Application.Abstractions.Outbox;
+using Cohesio.BuildingBlocks.Infrastructure.Persistence;
 using Cohesio.IAM.Domain.Platform.Delegations;
 using Cohesio.IAM.Domain.Platform.Operators;
 using Cohesio.IAM.Domain.Platform.Permissions;
@@ -30,6 +34,9 @@ public sealed class PlatformIamDbContext(DbContextOptions<PlatformIamDbContext> 
     public DbSet<PlatformAuthSession> AuthSessions => Set<PlatformAuthSession>();
     public DbSet<PlatformMfaChallenge> MfaChallenges => Set<PlatformMfaChallenge>();
     public DbSet<PlatformPasswordResetToken> PasswordResetTokens => Set<PlatformPasswordResetToken>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -54,5 +61,7 @@ public sealed class PlatformIamDbContext(DbContextOptions<PlatformIamDbContext> 
         modelBuilder.ApplyConfiguration(new PlatformAuthSessionConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformMfaChallengeConfiguration());
         modelBuilder.ApplyConfiguration(new PlatformPasswordResetTokenConfiguration());
+        modelBuilder.ConfigureOutboxAndInbox(Schema);
+        modelBuilder.ConfigureIdempotencyRecords(Schema);
     }
 }

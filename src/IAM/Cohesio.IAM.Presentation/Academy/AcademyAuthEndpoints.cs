@@ -1,9 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Academy.Authentication;
 using Cohesio.IAM.Application.Authentication;
+using Cohesio.IAM.Presentation.Authentication;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +21,9 @@ namespace Cohesio.IAM.Presentation.Academy;
 /// </summary>
 public static class AcademyAuthEndpoints
 {
+    private const string RefreshCookieName = "cohesio_academy_rt";
+    private const string RefreshCookiePath = "/api/v1/academy/iam";
+
     /// <summary>Maps all public and authenticated Academy IAM authentication endpoints.</summary>
     public static RouteGroupBuilder MapAcademyAuthEndpoints(this RouteGroupBuilder academyGroup)
     {
@@ -40,15 +45,37 @@ public static class AcademyAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
         .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
         .WithName("AcademyLogin");
 
-        authGroup.MapPost("/external/login", async (
+        authGroup.MapPost("/external/state", async (
             Guid academyId,
-            [FromBody] LoginAcademyWithExternalProviderCommand command,
+            [FromBody] CreateOAuthStateRequest request,
+            [FromServices] IExternalIdentityVerifier verifier,
+            CancellationToken cancellationToken) =>
+        {
+            var state = await verifier.CreateOAuthStateAsync(
+                IdentityContext.Academy,
+                request.Provider,
+                contextId: academyId,
+                cancellationToken);
+            return TypedResults.Ok(state);
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
+        .WithName("AcademyCreateOAuthState");
+
+        authGroup.MapPost("/external/google", async (
+            Guid academyId,
+            [FromBody] LoginAcademyWithGoogleCommand command,
             HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
@@ -61,11 +88,42 @@ public static class AcademyAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
         .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
-        .WithName("AcademyExternalLogin");
+        .WithName("AcademyLoginWithGoogle");
+
+        authGroup.MapPost("/external/github", async (
+            Guid academyId,
+            [FromBody] LoginAcademyWithGitHubCommand command,
+            HttpContext httpContext,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var enriched = command with
+            {
+                AcademyId = academyId,
+                UserAgent = command.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
+                IpAddress = command.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            };
+
+            var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
+            return result.ToOkOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
+        .WithName("AcademyLoginWithGitHub");
 
         authGroup.MapPost("/email/verify", async (
             Guid academyId,
@@ -95,6 +153,11 @@ public static class AcademyAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -103,19 +166,24 @@ public static class AcademyAuthEndpoints
 
         authGroup.MapPost("/refresh", async (
             Guid academyId,
-            [FromBody] RefreshAcademySessionCommand command,
+            [FromBody] RefreshAcademySessionCommand? command,
             HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
-            var enriched = command with
-            {
-                AcademyId = academyId,
-                UserAgent = command.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
-                IpAddress = command.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString()
-            };
+            var token = RefreshTokenCookieHelper.ResolveRefreshToken(httpContext, command?.RefreshToken, RefreshCookieName);
+            var enriched = new RefreshAcademySessionCommand(
+                academyId,
+                token,
+                command?.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
+                command?.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString());
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -168,6 +236,7 @@ public static class AcademyAuthEndpoints
         protectedAuth.MapPost("/logout", async (
             Guid academyId,
             [FromBody] LogoutAcademyAccountCommand? command,
+            HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
@@ -176,6 +245,7 @@ public static class AcademyAuthEndpoints
                 : command with { AcademyId = academyId };
 
             var result = await sender.Send(resolved, cancellationToken);
+            RefreshTokenCookieHelper.ClearRefreshCookie(httpContext, RefreshCookieName, RefreshCookiePath);
             return result.ToNoContentOrProblem();
         }).WithName("AcademyLogout");
 
@@ -190,13 +260,13 @@ public static class AcademyAuthEndpoints
 
         protectedAuth.MapPost("/external/link", async (
             Guid academyId,
-            [FromBody] LinkAcademyExternalLoginCommand command,
+            [FromBody] LinkAcademyVerifiedExternalProviderCommand command,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(command with { AcademyId = academyId }, cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("AcademyLinkExternalLogin");
+        }).WithName("AcademyLinkExternalProvider");
 
         protectedAuth.MapPost("/password/change", async (
             Guid academyId,

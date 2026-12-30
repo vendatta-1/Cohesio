@@ -46,6 +46,14 @@ services:
     volumes:
       - cohesio_seq_data:/data
 
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: cohesio-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
   api:
     build:
       context: .
@@ -66,6 +74,10 @@ services:
       Serilog__WriteTo__File__Args__path: /app/logs/cohesio-.log
       Serilog__WriteTo__Seq__Args__serverUrl: http://seq:5341
       Serilog__WriteTo__Seq__Args__apiKey: ${SEQ_API_KEY:-}
+      Cohesio__Email__Enabled: "true"
+      Cohesio__Email__Host: mailpit
+      Cohesio__Email__Port: "1025"
+      Cohesio__Email__UseSsl: "false"
       Cohesio__Iam__Authentication__Platform__SigningKey: ${COHESIO_PLATFORM_JWT_KEY:-DEV_ONLY_PLATFORM_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!}
       Cohesio__Iam__Authentication__Tenant__SigningKey: ${COHESIO_TENANT_JWT_KEY:-DEV_ONLY_TENANT_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!!}
       Cohesio__Iam__Authentication__Academy__SigningKey: ${COHESIO_ACADEMY_JWT_KEY:-DEV_ONLY_ACADEMY_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!}

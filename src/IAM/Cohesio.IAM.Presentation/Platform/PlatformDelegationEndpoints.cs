@@ -1,10 +1,14 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Platform.Delegations;
 using Cohesio.IAM.Application.Platform.Delegations.Create;
 using Cohesio.IAM.Application.Platform.Delegations.Revoke;
+using Cohesio.IAM.Domain.Platform.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -31,7 +35,10 @@ public static class PlatformDelegationEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/platform/v1/delegations/{id}");
-        }).WithName("CreatePlatformDelegation");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.DelegationsCreate)
+        .WithIdempotency(IdempotencyScope.Platform, "platform.delegations.create")
+        .WithName("CreatePlatformDelegation");
 
         group.MapPost("/{delegationId:guid}/revoke", async (
             Guid delegationId,
@@ -43,7 +50,9 @@ public static class PlatformDelegationEndpoints
                 new RevokePlatformDelegationCommand(delegationId, Reason: request?.Reason),
                 cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RevokePlatformDelegation");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.DelegationsRevoke)
+        .WithName("RevokePlatformDelegation");
 
         return group;
     }

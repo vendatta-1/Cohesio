@@ -7,6 +7,80 @@ All notable changes to the **IAM module** (`src/IAM/Cohesio.IAM.*`) — includin
 
 ---
 
+## v1.5 — 2026-12-30
+
+- **Status:** Under Review
+- **Snapshot:** [versions/v1.5.md](versions/v1.5.md)
+- **Related ADRs & Standards:** ADR-0024, [Outbox & Inbox Standard](../../03-architecture/outbox-and-inbox-implementation-standard.md), [BuildingBlocks Changelog v1.4](../building-blocks/changelog.md)
+- **Verification:** `dotnet test Cohesio.slnx --no-restore` — **175 passed, 0 failed, 0 skipped** · 3 real PostgreSQL migrations generated
+
+### Added — Per-Context Outbox, Inbox & HTTP Idempotency (`Infrastructure` + `Presentation`)
+- **What:** Added `outbox_messages`, `inbox_messages`, and `idempotency_records` tables to `PlatformIamDbContext`, `TenantIamDbContext`, and `AcademyIamDbContext` with three PostgreSQL EF Core migrations (`AddPlatformOutboxInboxAndIdempotency`, `AddTenantOutboxInboxAndIdempotency`, `AddAcademyOutboxInboxAndIdempotency`), registered background Outbox workers and keyed idempotency stores per context, and attached `.WithIdempotency(...)` (`Idempotency-Key` header) to all 15 retryable IAM creation/provisioning endpoints.
+- **Why:** Guarantee atomic at-least-once outbound messaging/email delivery, consumer deduplication, and retry-safe mutation endpoints without duplicate writes.
+
+### Added — Outbox-Backed Transactional Email Delivery & Local Mailpit Capture (`Infrastructure` + `API` + `Docker`)
+- **What:** Added `AuthEmailOptions`, `AuthNotificationEmailOutboxPayload` (`iam.auth.notification.v1`), `AuthEmailTemplateRenderer`, `OutboxAuthNotificationDispatcher`, `AuthNotificationOutboxProcessor`, and a local `axllent/mailpit:latest` container (`127.0.0.1:1025` SMTP, `http://localhost:8025` Web UI) in `docker-compose.yml`.
+- **Why:** Deliver real HTML + plain-text emails for email verification, password reset, and replay-attack security alerts with Outbox retry/dead-letter resilience and instant local Mailpit inspection.
+
+### Security & Added — Pass 2 Server-Side Google OIDC JWKS & GitHub OAuth 2.0 Code + PKCE Verification
+- **What:** Added `IExternalIdentityVerifier`, `ExternalIdentityVerifier`, `ExternalAuthOptions` (`GoogleExternalAuthOptions`, `GitHubExternalAuthOptions`), 6 verified external commands/validators/handlers with redacted `ToString()`, and exposed `/auth/external/{state,google,github,link}` on Tenant and Academy IAM.
+- **Why:** Enable production-safe Google and GitHub login/linking by cryptographically verifying Google `RS256` ID tokens via live JWKS discovery and exchanging GitHub authorization codes (+ PKCE + single-use Redis CSRF `state` + redirect-URI allow-list) strictly server-side.
+
+---
+
+## v1.4 — 2026-12-30
+
+- **Status:** Under Review
+- **Snapshot:** [versions/v1.4.md](versions/v1.4.md)
+- **Related ADRs:** ADR-0024, ADR-0025
+- **Verification:** `dotnet test Cohesio.slnx --no-restore` — **169 passed, 0 failed, 0 skipped** · `dotnet build src/API/Cohesio.Api/Cohesio.Api.csproj --no-restore` — **0 errors** · **0 multi-type `.cs` files**
+
+### Security — Instant Redis Access-Token Revocation, JWT Algorithm Pinning & Refresh-Token Hardening
+- **What:** Added distributed instant access-token revocation via `ITokenRevocationStore` (`RedisTokenRevocationStore` + `JwtBearerEvents.OnTokenValidated`), strict JWT algorithm pinning (`HS256` only, `RequireSignedTokens`, `RequireExpirationTime`), per-actor `MaxConcurrentSessions` eviction (default `5`), replay-attack `SecurityAlert` notifications + Redis family revocation, and opt-in XSS-safe `HttpOnly; SameSite=Strict` refresh-token cookie transport (`X-Auth-Transport: cookie`).
+- **Why:** Eliminate the 15-minute revocation gap for stateless JWTs after sign-out, password reset/change, suspension, or token theft; prevent algorithm confusion attacks; cap session sprawl; and protect browser refresh tokens from XSS exfiltration.
+- **How:**
+  - Created `ITokenRevocationStore`, `RedisTokenRevocationStore`, `NullTokenRevocationStore`, and `RefreshTokenCookieHelper`.
+  - Updated `JwtTokenService`, `IamContextJwtOptions`, `AddIamAuthentication(...)`, all three `*AuthenticationService` classes, all three `*AuthEndpoints` classes, and all 6 `Suspend` / `Deactivate` command handlers.
+
+### Security — Closed Unsafe Public Raw External-Claims Endpoints
+- **What:** Removed `/auth/external/sign-in`, `/auth/external/login`, and `/auth/external/link` from `TenantAuthEndpoints` and `AcademyAuthEndpoints` pending Pass 2 server-side Google OIDC JWKS verification and GitHub OAuth Authorization Code + PKCE exchange.
+- **Why:** Never trust client-supplied raw external provider claims over a public HTTP endpoint.
+
+### Added — Declarative Policies, Server-Side Catalog Permission Enforcement & `AAL2` Policies
+- **What:** Added `AAL2` (`amr == "mfa"`) authorization policies and dynamic server-side permission policies (`IamPermission:Platform:*`, `IamPermission:Tenant:*`, `IamPermission:Academy:*`) enforced via `IamPermissionPolicyProvider` + fail-closed `IamPermissionAuthorizationHandler`, wired onto every Platform, Tenant, and Academy management endpoint.
+- **Why:** Enforce exact least-privilege catalog permissions directly at the HTTP boundary while still evaluating live Domain role/membership/delegation state server-side instead of trusting static JWT role claims.
+- **How:** Added `IamPermissionRequirement`, `IamPermissionPolicyProvider`, `IamPermissionAuthorizationHandler`, `IamPermissionEndpointExtensions`, and applied `.RequirePlatformPermission(...)`, `.RequireTenantPermission(...)`, and `.RequireAcademyPermission(...)` across all 12 management endpoint modules.
+
+### Added — Day-0 Development Bootstrap Seeder & Credential-Aware Provisioning Endpoints
+- **What:** Added `ProvisionPlatformOperatorCommand`, `ProvisionTenantAccountCommand`, `ProvisionAcademyAccountCommand` (`POST .../provision` routes), plus opt-in Development-only `DevelopmentIamSeeder` and `DevelopmentAuthNotificationDispatcher` in `Cohesio.Api`.
+- **Why:** Enable frictionless Day-0 local testing in Scalar (seeding all three permission catalogs, system admin roles, and starter Platform/Tenant/Academy accounts, plus printing verification/reset tokens to Console/Seq in Development only) and allow authenticated admins to provision real credentialed users via API.
+- **How:** Added `DevelopmentSeedOptions`, `DevelopmentIamSeeder`, `DevelopmentAuthNotificationDispatcher` under `src/API/Cohesio.Api/Development/`, wired strictly behind `Environment.IsDevelopment()` in `Program.cs`, and added `Provision*` commands/validators/handlers/endpoints.
+
+---
+
+## v1.3 — 2026-12-30
+
+- **Status:** Under Review
+- **Snapshot:** [versions/v1.3.md](versions/v1.3.md)
+- **Related Docs:** [Implemented DB Schema & ER Diagrams](../../08-data/iam-implemented-database-schema.md), [Implemented Application Use Cases & Backlog](../../04-application/iam-application-workflows.md), [BuildingBlocks Changelog](../building-blocks/changelog.md), [Local Development Guide](../../12-operations/local-development-guide.md)
+- **Verification:** `dotnet test Cohesio.slnx --no-restore` — **161 passed, 0 failed** · All Docker images (`postgres:18-alpine`, `redis:7.4-alpine`, `datalust/seq:2024.3`, `cohesio-api`) verified working
+
+### Added — Structured Logging (Serilog Console + Rolling File + Seq) & Docker Hardening
+- **What:** Added Serilog (`Serilog.AspNetCore` `10.0.0`, `Serilog.Sinks.File` `7.0.0`, `Serilog.Sinks.Seq` `9.2.0`), added optional `datalust/seq:2024.3` container and `cohesio_api_logs` volume in `docker-compose.yml`, fixed PostgreSQL 18 volume mount path (`/var/lib/postgresql`), and added `.dockerignore` excluding host `bin/`/`obj/` and stray backslash directories (`**/bin?Debug/`).
+- **Why:** Provide structured local observability with `CorrelationId`/`RequestId` enrichment without blocking API startup when Seq is offline, and guarantee reproducible clean container builds on Linux with PostgreSQL 18+.
+- **How:** Configured named `WriteTo` sinks (`Console`, `File`, `Seq`) in `appsettings.json`/`appsettings.Development.json`, wired `UseSerilog` + `UseSerilogRequestLogging` in `Cohesio.Api/Program.cs`, and created `/app/logs` for `$APP_UID` in `Cohesio.Api/Dockerfile`.
+
+### Changed — Adopted BuildingBlocks `v1.3` (`AddBuildingBlocksApplication` & Public Auditing Fix)
+- **What:** Switched `Cohesio.Api/Program.cs` to `AddBuildingBlocksApplication(...)`, aligned `Cohesio:Performance` keys in `appsettings.json`, and gained `AuditingSaveChangesInterceptor` support for Domain-populated `System` audit metadata on unauthenticated public endpoints (such as Academy student self-registration and email verification).
+- **Why:** Centralize shared validator/behavior DI registration and prevent runtime auditing exceptions during public registration flows.
+- **How:** Updated `Cohesio.Api/Program.cs`, `appsettings.json`, and `Cohesio.BuildingBlocks.*` (see [BuildingBlocks Changelog v1.3](../building-blocks/changelog.md)).
+
+### Added — Complete Implemented Database Schema & Application Use-Case Documentation
+- **What:** Published [iam-implemented-database-schema.md](../../08-data/iam-implemented-database-schema.md) (exact 41 PostgreSQL tables, Mermaid ER diagrams, physical FKs vs. DDD Aggregate-by-ID relations, and all indexes from the 3 generated migrations) and [iam-application-workflows.md](../../04-application/iam-application-workflows.md) (all 107 implemented Commands & Queries, 3 Authorization Evaluators, and prioritized P1–P3 backlog).
+- **Why:** Maintain a single code-verified source of truth for what has been built, how every database relationship and use case works, and what remains to build next.
+
+---
+
 ## v1.2 — 2026-12-29
 
 - **Status:** Under Review

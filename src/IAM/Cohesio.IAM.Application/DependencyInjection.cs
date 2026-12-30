@@ -71,6 +71,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ChangePlatformPasswordCommand>, ChangePlatformPasswordCommandValidator>();
         services.AddScoped<IValidator<ConfirmPlatformMfaEnrollmentCommand>, ConfirmPlatformMfaEnrollmentCommandValidator>();
         services.AddScoped<IValidator<DisablePlatformMfaCommand>, DisablePlatformMfaCommandValidator>();
+        services.AddScoped<IValidator<ProvisionPlatformOperatorCommand>, ProvisionPlatformOperatorCommandValidator>();
 
         // Tenant IAM — administration & authorization
         services.AddScoped<IValidator<CreateTenantAccountCommand>, CreateTenantAccountCommandValidator>();
@@ -89,6 +90,10 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ChangeTenantPasswordCommand>, ChangeTenantPasswordCommandValidator>();
         services.AddScoped<IValidator<ConfirmTenantMfaEnrollmentCommand>, ConfirmTenantMfaEnrollmentCommandValidator>();
         services.AddScoped<IValidator<DisableTenantMfaCommand>, DisableTenantMfaCommandValidator>();
+        services.AddScoped<IValidator<ProvisionTenantAccountCommand>, ProvisionTenantAccountCommandValidator>();
+        services.AddScoped<IValidator<SignInTenantWithGoogleCommand>, SignInTenantWithGoogleCommandValidator>();
+        services.AddScoped<IValidator<SignInTenantWithGitHubCommand>, SignInTenantWithGitHubCommandValidator>();
+        services.AddScoped<IValidator<LinkTenantVerifiedExternalProviderCommand>, LinkTenantVerifiedExternalProviderCommandValidator>();
 
         // Academy IAM — administration & authorization
         services.AddScoped<IValidator<CreateAcademyAccountCommand>, CreateAcademyAccountCommandValidator>();
@@ -109,6 +114,10 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ChangeAcademyPasswordCommand>, ChangeAcademyPasswordCommandValidator>();
         services.AddScoped<IValidator<ConfirmAcademyMfaEnrollmentCommand>, ConfirmAcademyMfaEnrollmentCommandValidator>();
         services.AddScoped<IValidator<DisableAcademyMfaCommand>, DisableAcademyMfaCommandValidator>();
+        services.AddScoped<IValidator<ProvisionAcademyAccountCommand>, ProvisionAcademyAccountCommandValidator>();
+        services.AddScoped<IValidator<LoginAcademyWithGoogleCommand>, LoginAcademyWithGoogleCommandValidator>();
+        services.AddScoped<IValidator<LoginAcademyWithGitHubCommand>, LoginAcademyWithGitHubCommandValidator>();
+        services.AddScoped<IValidator<LinkAcademyVerifiedExternalProviderCommand>, LinkAcademyVerifiedExternalProviderCommandValidator>();
 
         return services;
     }

@@ -1,4 +1,8 @@
 using System;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Application.Abstractions.Inbox;
+using Cohesio.BuildingBlocks.Application.Abstractions.Outbox;
+using Cohesio.BuildingBlocks.Infrastructure.Persistence;
 using Cohesio.IAM.Domain.Tenant.Accounts;
 using Cohesio.IAM.Domain.Tenant.Delegations;
 using Cohesio.IAM.Domain.Tenant.Memberships;
@@ -32,6 +36,9 @@ public sealed class TenantIamDbContext(DbContextOptions<TenantIamDbContext> opti
     public DbSet<TenantAuthSession> AuthSessions => Set<TenantAuthSession>();
     public DbSet<TenantMfaChallenge> MfaChallenges => Set<TenantMfaChallenge>();
     public DbSet<TenantPasswordResetToken> PasswordResetTokens => Set<TenantPasswordResetToken>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -57,5 +64,7 @@ public sealed class TenantIamDbContext(DbContextOptions<TenantIamDbContext> opti
         modelBuilder.ApplyConfiguration(new TenantAuthSessionConfiguration());
         modelBuilder.ApplyConfiguration(new TenantMfaChallengeConfiguration());
         modelBuilder.ApplyConfiguration(new TenantPasswordResetTokenConfiguration());
+        modelBuilder.ConfigureOutboxAndInbox(Schema);
+        modelBuilder.ConfigureIdempotencyRecords(Schema);
     }
 }

@@ -1,10 +1,15 @@
+using System;
 using System.Linq;
 using Cohesio.BuildingBlocks.Application.Results;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Platform.Errors;
+using Cohesio.IAM.Domain.Academy.Permissions;
+using Cohesio.IAM.Domain.Platform.Permissions;
+using Cohesio.IAM.Domain.Tenant.Permissions;
 using Cohesio.IAM.Presentation;
+using Cohesio.IAM.Presentation.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -77,6 +82,26 @@ public sealed class IamPresentationTests
         Assert.Contains(routePatterns, r => r.StartsWith("/api/v1/academy/iam/academies/{academyId:guid}/delegations"));
         Assert.Contains(routePatterns, r => r.StartsWith("/api/v1/academy/iam/academies/{academyId:guid}/authorization/evaluate"));
 
+        // Provisioning routes
+        Assert.Contains(routePatterns, r => r == "/api/platform/v1/operators/provision");
+        Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/accounts/provision");
+        Assert.Contains(routePatterns, r => r == "/api/v1/academy/iam/academies/{academyId:guid}/accounts/provision");
+
+        // Unsafe unverified raw external-claims endpoints must NOT be publicly exposed
+        Assert.DoesNotContain(routePatterns, r => r == "/api/v1/tenant-iam/auth/external/sign-in");
+        Assert.DoesNotContain(routePatterns, r => r == "/api/v1/academy/iam/academies/{academyId:guid}/auth/external/login");
+
+        // Verified Pass 2 Google OIDC & GitHub OAuth endpoints ARE exposed
+        Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/external/state");
+        Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/external/google");
+        Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/external/github");
+        Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/external/link");
+
+        Assert.Contains(routePatterns, r => r == "/api/v1/academy/iam/academies/{academyId:guid}/auth/external/state");
+        Assert.Contains(routePatterns, r => r == "/api/v1/academy/iam/academies/{academyId:guid}/auth/external/google");
+        Assert.Contains(routePatterns, r => r == "/api/v1/academy/iam/academies/{academyId:guid}/auth/external/github");
+        Assert.Contains(routePatterns, r => r == "/api/v1/academy/iam/academies/{academyId:guid}/auth/external/link");
+
         // Authentication routes
         Assert.Contains(routePatterns, r => r == "/api/platform/v1/auth/sign-in");
         Assert.Contains(routePatterns, r => r == "/api/platform/v1/auth/mfa/verify");
@@ -85,7 +110,6 @@ public sealed class IamPresentationTests
         Assert.Contains(routePatterns, r => r == "/api/platform/v1/sessions/");
 
         Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/sign-in");
-        Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/external/sign-in");
         Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/auth/me");
         Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/me");
         Assert.Contains(routePatterns, r => r == "/api/v1/tenant-iam/sessions/");
@@ -129,5 +153,59 @@ public sealed class IamPresentationTests
         Assert.Contains(
             academyMe.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             a => a.Policy == IamAuthorizationPolicies.AcademyAuthenticated);
+
+        // Verify declarative server-side catalog permission policies on management endpoints
+        var provisionOperator = endpoints.Single(e => e.RoutePattern.RawText == "/api/platform/v1/operators/provision");
+        Assert.Contains(
+            provisionOperator.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.PlatformPermission(PlatformPermissionCatalog.OperatorsCreate));
+
+        var provisionTenantAccount = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/tenant-iam/accounts/provision");
+        Assert.Contains(
+            provisionTenantAccount.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.TenantPermission(TenantPermissionCatalog.MembersInvite));
+
+        var provisionAcademyAccount = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/academy/iam/academies/{academyId:guid}/accounts/provision");
+        Assert.Contains(
+            provisionAcademyAccount.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.AcademyPermission(AcademyPermissionCatalog.AccountsUpdate));
+    }
+
+    [Fact]
+    public void RefreshTokenCookieHelper_writes_httponly_samesite_strict_cookie_and_redacts_body()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Headers[RefreshTokenCookieHelper.TransportHeader] = "cookie";
+        context.Request.Scheme = "https";
+
+        var tokens = new AuthTokenPairDto(
+            AccessToken: "jwt-access",
+            AccessTokenExpiresAtUtc: DateTimeOffset.UtcNow.AddMinutes(15),
+            RefreshToken: "raw-refresh-secret",
+            RefreshTokenExpiresAtUtc: DateTimeOffset.UtcNow.AddDays(1),
+            SessionId: Guid.NewGuid());
+
+        var outcome = new AuthSignInOutcomeDto(
+            AuthStatus.Authenticated,
+            AuthAssuranceLevel.Aal1,
+            DateTimeOffset.UtcNow,
+            tokens,
+            MfaChallengeId: null,
+            AvailableMfaMethods: Array.Empty<string>(),
+            ActorId: Guid.NewGuid(),
+            ContextId: null);
+
+        var sanitized = RefreshTokenCookieHelper.ApplyIfCookieRequested(
+            context,
+            outcome,
+            "cohesio_platform_rt",
+            "/api/platform/v1/auth");
+
+        Assert.Equal(string.Empty, sanitized.Tokens!.RefreshToken);
+        var setCookie = context.Response.Headers.SetCookie.ToString();
+        Assert.Contains("cohesio_platform_rt=raw-refresh-secret", setCookie);
+        Assert.Contains("httponly", setCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("samesite=strict", setCookie, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("path=/api/platform/v1/auth", setCookie, StringComparison.OrdinalIgnoreCase);
     }
 }

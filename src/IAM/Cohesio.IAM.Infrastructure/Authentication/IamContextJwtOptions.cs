@@ -26,6 +26,9 @@ public sealed class IamContextJwtOptions
     /// <summary>Short-lived single-use password reset token lifetime in minutes (defaults to 15 minutes).</summary>
     public int PasswordResetTokenLifetimeMinutes { get; set; } = 15;
 
+    /// <summary>Maximum number of concurrent active sessions allowed per account before oldest sessions are evicted (defaults to 5).</summary>
+    public int MaxConcurrentSessions { get; set; } = 5;
+
     /// <summary>Display issuer name embedded in <c>otpauth://totp</c> authenticator enrollment URIs.</summary>
     public string TotpIssuer { get; set; } = "Cohesio";
 }

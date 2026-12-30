@@ -1,7 +1,10 @@
 using System;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Caching;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Abstractions.DomainEvents;
+using Cohesio.BuildingBlocks.Domain.Enums;
+using Cohesio.BuildingBlocks.Domain.Identifiers;
 using Cohesio.BuildingBlocks.Infrastructure.DomainEvents;
 using Cohesio.IAM.Application.Academy.Abstractions;
 using Cohesio.IAM.Application.Academy.Authentication;
@@ -56,6 +59,8 @@ public sealed class AcademyAuthenticationServiceTests
             o.Academy.SigningKey = "academy-test-secret-signing-key-at-least-32-bytes!!";
         });
 
+        services.AddSingleton<ICacheService, InMemoryTestCacheService>();
+        services.AddSingleton<ITokenRevocationStore, RedisTokenRevocationStore>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IAcademyIamUnitOfWork, AcademyIamUnitOfWork>();
         services.AddScoped<IAcademyAccountRepository, AcademyAccountRepository>();
@@ -110,5 +115,31 @@ public sealed class AcademyAuthenticationServiceTests
 
         var relogin = await auth.LoginAsync(academyId, "student@academy.edu", "NewStudentPass2", null, null);
         Assert.True(relogin.IsSuccess);
+    }
+
+    [Fact]
+    public async Task ProvisionAccount_creates_active_academy_staff_account_ready_for_login()
+    {
+        var (provider, _, _) = BuildHost();
+        using var scope = provider.CreateScope();
+
+        var academyId = Guid.NewGuid();
+        var auth = scope.ServiceProvider.GetRequiredService<IAcademyAuthenticationService>();
+        var academyActor = new ActorReference(Guid.NewGuid(), ActorType.Human, IdentityContext.Academy, academyId);
+
+        var provisioned = await auth.ProvisionAccountAsync(
+            academyId,
+            "instructor@academy.edu",
+            "Dr. Instructor",
+            "Instructor123",
+            activateImmediately: true,
+            academyActor);
+
+        Assert.True(provisioned.IsSuccess);
+
+        var login = await auth.LoginAsync(academyId, "instructor@academy.edu", "Instructor123", "Browser", "127.0.0.1");
+        Assert.True(login.IsSuccess);
+        Assert.Equal(provisioned.Value, login.Value.ActorId);
+        Assert.Equal(academyId, login.Value.ContextId);
     }
 }

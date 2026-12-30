@@ -1,6 +1,8 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Platform.RoleAssignments;
 using Cohesio.IAM.Application.Platform.RoleAssignments.Activate;
@@ -9,6 +11,8 @@ using Cohesio.IAM.Application.Platform.RoleAssignments.ListByOperator;
 using Cohesio.IAM.Application.Platform.RoleAssignments.Reactivate;
 using Cohesio.IAM.Application.Platform.RoleAssignments.Revoke;
 using Cohesio.IAM.Application.Platform.RoleAssignments.Suspend;
+using Cohesio.IAM.Domain.Platform.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -35,7 +39,10 @@ public static class PlatformRoleAssignmentEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/platform/v1/role-assignments/{id}");
-        }).WithName("AssignPlatformRole");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesAssign)
+        .WithIdempotency(IdempotencyScope.Platform, "platform.role-assignments.create")
+        .WithName("AssignPlatformRole");
 
         platformGroup.MapGet("/operators/{operatorId:guid}/role-assignments", async (
             Guid operatorId,
@@ -44,7 +51,9 @@ public static class PlatformRoleAssignmentEndpoints
         {
             var result = await sender.Send(new ListOperatorRoleAssignmentsQuery(operatorId), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("ListPlatformOperatorRoleAssignments").WithTags("Platform IAM - Role Assignments");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesView)
+        .WithName("ListPlatformOperatorRoleAssignments").WithTags("Platform IAM - Role Assignments");
 
         group.MapPost("/{assignmentId:guid}/activate", async (
             Guid assignmentId,
@@ -53,7 +62,9 @@ public static class PlatformRoleAssignmentEndpoints
         {
             var result = await sender.Send(new ActivatePlatformRoleAssignmentCommand(assignmentId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("ActivatePlatformRoleAssignment");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesAssign)
+        .WithName("ActivatePlatformRoleAssignment");
 
         group.MapPost("/{assignmentId:guid}/suspend", async (
             Guid assignmentId,
@@ -62,7 +73,9 @@ public static class PlatformRoleAssignmentEndpoints
         {
             var result = await sender.Send(new SuspendPlatformRoleAssignmentCommand(assignmentId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("SuspendPlatformRoleAssignment");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesRevoke)
+        .WithName("SuspendPlatformRoleAssignment");
 
         group.MapPost("/{assignmentId:guid}/reactivate", async (
             Guid assignmentId,
@@ -71,7 +84,9 @@ public static class PlatformRoleAssignmentEndpoints
         {
             var result = await sender.Send(new ReactivatePlatformRoleAssignmentCommand(assignmentId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("ReactivatePlatformRoleAssignment");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesAssign)
+        .WithName("ReactivatePlatformRoleAssignment");
 
         group.MapPost("/{assignmentId:guid}/revoke", async (
             Guid assignmentId,
@@ -83,7 +98,9 @@ public static class PlatformRoleAssignmentEndpoints
                 new RevokePlatformRoleAssignmentCommand(assignmentId, Reason: request?.Reason),
                 cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RevokePlatformRoleAssignment");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesRevoke)
+        .WithName("RevokePlatformRoleAssignment");
 
         return group;
     }

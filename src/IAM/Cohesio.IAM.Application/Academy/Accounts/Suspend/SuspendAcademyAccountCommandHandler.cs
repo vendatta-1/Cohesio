@@ -1,24 +1,33 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Actors;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Messaging;
 using Cohesio.BuildingBlocks.Application.Results;
+using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Domain.Exceptions;
 using Cohesio.IAM.Application.Academy.Abstractions;
 using Cohesio.IAM.Application.Academy.Errors;
+using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Domain.Academy.Accounts;
 
 namespace Cohesio.IAM.Application.Academy.Accounts.Suspend;
 
-/// <summary>Handles <see cref="SuspendAcademyAccountCommand"/> by transitioning an Active or Locked account to Suspended.</summary>
+/// <summary>
+/// Handles <see cref="SuspendAcademyAccountCommand"/> by transitioning an Active or Locked account to Suspended
+/// and immediately revoking all active access tokens for that Academy account.
+/// </summary>
 public sealed class SuspendAcademyAccountCommandHandler(
     IAcademyAccountRepository accountRepository,
     IAcademyIamUnitOfWork unitOfWork,
     ICurrentActor currentActor,
-    IClock clock) : ICommandHandler<SuspendAcademyAccountCommand>
+    IClock clock,
+    ITokenRevocationStore? tokenRevocationStore = null) : ICommandHandler<SuspendAcademyAccountCommand>
 {
-    /// <summary>Suspends the target Academy account and persists the state change.</summary>
+    private static readonly TimeSpan RevocationWindow = TimeSpan.FromHours(1);
+
+    /// <summary>Suspends the target Academy account, persists the state change, and revokes active access tokens.</summary>
     public async Task<Result> Handle(SuspendAcademyAccountCommand request, CancellationToken cancellationToken)
     {
         var actorResult = AcademyActorGuard.RequireAcademyActor(currentActor, request.AcademyId);
@@ -31,8 +40,20 @@ public sealed class SuspendAcademyAccountCommandHandler(
 
         try
         {
-            account.Suspend(clock.UtcNow, actorResult.Value);
-            return await unitOfWork.SaveChangesAsync(cancellationToken);
+            var now = clock.UtcNow;
+            account.Suspend(now, actorResult.Value);
+            var saveResult = await unitOfWork.SaveChangesAsync(cancellationToken);
+            if (saveResult.IsSuccess && tokenRevocationStore is not null)
+            {
+                await tokenRevocationStore.RevokeAllForActorAsync(
+                    IdentityContext.Academy,
+                    account.Id.Value,
+                    now,
+                    RevocationWindow,
+                    cancellationToken);
+            }
+
+            return saveResult;
         }
         catch (DomainRuleViolationException ex)
         {

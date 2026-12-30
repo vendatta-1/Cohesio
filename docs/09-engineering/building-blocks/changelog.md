@@ -7,6 +7,29 @@ This changelog tracks technical changes made to `src/BuildingBlocks/Cohesio.Buil
 
 ---
 
+## v1.4 — 2026-12-30
+
+- **Status:** Under Review
+- **Triggered By:** Outbox & Inbox Standard Implementation, HTTP Idempotency Filter & Transactional Email Transport
+- **Related Standard:** [Outbox & Inbox Implementation Standard](../../03-architecture/outbox-and-inbox-implementation-standard.md)
+- **Verification:** `dotnet test Cohesio.slnx --no-restore` — **175 passed, 0 failed, 0 skipped**
+
+### Added — Transactional Outbox & Inbox Infrastructure (`Application` + `Infrastructure`)
+- **What:** Added `OutboxMessage`, `OutboxMessageStatus`, `IOutboxWriter`, `IOutboxMessageProcessor`, `OutboxDispatchOptions`, `InboxMessage`, `InboxMessageStatus`, `InboxAcquisitionStatus`, and `IInboxStore` in `Cohesio.BuildingBlocks.Application`, plus `OutboxMessageConfiguration`, `EfOutboxWriter<TContext>`, `OutboxProcessorService<TContext>`, `OutboxBackgroundWorker<TContext>`, `InboxMessageConfiguration`, `EfInboxStore<TContext>`, `MessagingModelBuilderExtensions.ConfigureOutboxAndInbox(schema)`, and `AddOutboxAndInbox<TContext>(...)` in `Cohesio.BuildingBlocks.Infrastructure`.
+- **Why:** Provide every Cohesio module with atomic local persistence, lease-based batch claiming outside open DB transactions, exponential backoff retry with jitter, expired-lease crash recovery, dead-lettering, and `UNIQUE (consumer_name, message_id)` Inbox deduplication.
+- **How:** Implemented strictly one type per file across `Abstractions/{Outbox,Inbox}/` and `Infrastructure/{Outbox,Inbox,Persistence}/`, verified by `OutboxAndInboxTests`.
+
+### Added — Keyed Multi-Context Idempotency Store & Minimal API `IdempotencyEndpointFilter` (`Infrastructure` + `Presentation`)
+- **What:** Added `AddKeyedIdempotencyStore<TContext>(IdempotencyScope)` in `Cohesio.BuildingBlocks.Infrastructure` and `IdempotencyEndpointFilter`, `StoredIdempotentHttpResponse`, `ReplayedIdempotentResult`, and `.WithIdempotency(...)` in `Cohesio.BuildingBlocks.Presentation`.
+- **Why:** Allow multi-context hosts (Platform, Tenant, Academy) to route `Idempotency-Key` records to each context's isolated `DbContext`, replay completed `2xx` responses (`Idempotency-Replayed: true`), and reject payload mismatches with `409 Conflict` (`Idempotency.KeyConflict`).
+- **How:** Verified by `IdempotencyEndpointFilterTests`.
+
+### Added — Transactional SMTP Email Service (`Application` + `Infrastructure`)
+- **What:** Added `EmailMessage`, `IEmailSender`, `SmtpEmailOptions`, `SmtpEmailSender`, and `AddSmtpEmailSender(...)`.
+- **Why:** Provide a zero-external-dependency transactional email transport supporting both unauthenticated local Mailpit (`localhost:1025`) and authenticated TLS production SMTP gateways with multipart HTML + plain-text bodies.
+
+---
+
 ## v1.3 — 2026-12-29
 
 - **Status:** Under Review

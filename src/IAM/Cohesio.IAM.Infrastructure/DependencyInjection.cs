@@ -1,7 +1,12 @@
 using System;
+using System.IdentityModel.Tokens.Jwt;
 using System.Text;
 using System.Threading.RateLimiting;
+using Cohesio.BuildingBlocks.Application.Abstractions.Caching;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Application.Abstractions.Outbox;
 using Cohesio.BuildingBlocks.Domain.Enums;
+using Cohesio.BuildingBlocks.Infrastructure;
 using Cohesio.BuildingBlocks.Infrastructure.Actors;
 using Cohesio.BuildingBlocks.Infrastructure.Auditing;
 using Cohesio.IAM.Application.Academy.Abstractions;
@@ -15,6 +20,7 @@ using Cohesio.IAM.Infrastructure.Academy.Authentication;
 using Cohesio.IAM.Infrastructure.Academy.Persistence;
 using Cohesio.IAM.Infrastructure.Academy.Persistence.Repositories;
 using Cohesio.IAM.Infrastructure.Authentication;
+using Cohesio.IAM.Infrastructure.Authorization;
 using Cohesio.IAM.Infrastructure.Platform.Authentication;
 using Cohesio.IAM.Infrastructure.Platform.Persistence;
 using Cohesio.IAM.Infrastructure.Platform.Persistence.Repositories;
@@ -22,6 +28,7 @@ using Cohesio.IAM.Infrastructure.Tenant.Authentication;
 using Cohesio.IAM.Infrastructure.Tenant.Persistence;
 using Cohesio.IAM.Infrastructure.Tenant.Persistence.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -81,6 +88,8 @@ public static class DependencyInjection
         services.AddScoped<IPlatformRoleAssignmentRepository, PlatformRoleAssignmentRepository>();
         services.AddScoped<IPlatformAuthorizationDelegationRepository, PlatformAuthorizationDelegationRepository>();
         services.AddScoped<IPlatformAuthenticationService, PlatformAuthenticationService>();
+        services.AddKeyedIdempotencyStore<PlatformIamDbContext>(IdempotencyScope.Platform);
+        services.AddOutboxAndInbox<PlatformIamDbContext>();
 
         return services;
     }
@@ -128,6 +137,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantRoleAssignmentRepository, TenantRoleAssignmentRepository>();
         services.AddScoped<ITenantAuthorizationDelegationRepository, TenantAuthorizationDelegationRepository>();
         services.AddScoped<ITenantAuthenticationService, TenantAuthenticationService>();
+        services.AddKeyedIdempotencyStore<TenantIamDbContext>(IdempotencyScope.Tenant);
+        services.AddOutboxAndInbox<TenantIamDbContext>();
 
         return services;
     }
@@ -176,6 +187,8 @@ public static class DependencyInjection
         services.AddScoped<IAcademyRoleAssignmentRepository, AcademyRoleAssignmentRepository>();
         services.AddScoped<IAcademyAuthorizationDelegationRepository, AcademyAuthorizationDelegationRepository>();
         services.AddScoped<IAcademyAuthenticationService, AcademyAuthenticationService>();
+        services.AddKeyedIdempotencyStore<AcademyIamDbContext>(IdempotencyScope.Academy);
+        services.AddOutboxAndInbox<AcademyIamDbContext>();
 
         return services;
     }
@@ -188,7 +201,9 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddIamAuthentication(
         this IServiceCollection services,
-        Action<IamJwtOptions> configureOptions)
+        Action<IamJwtOptions> configureOptions,
+        Action<ExternalAuthOptions>? configureExternalAuth = null,
+        Action<AuthEmailOptions>? configureAuthEmail = null)
     {
         ArgumentNullException.ThrowIfNull(services);
         ArgumentNullException.ThrowIfNull(configureOptions);
@@ -197,12 +212,31 @@ public static class DependencyInjection
         configureOptions(jwtOptions);
 
         services.Configure(configureOptions);
+        if (configureExternalAuth is not null)
+            services.Configure(configureExternalAuth);
+        if (configureAuthEmail is not null)
+            services.Configure(configureAuthEmail);
+
         services.Configure<DataProtectionTokenProviderOptions>(options =>
         {
             options.TokenLifespan = TimeSpan.FromMinutes(30);
         });
+        services.AddHttpClient(ExternalIdentityVerifier.GitHubHttpClientName);
+        services.AddHttpClient(ExternalIdentityVerifier.GoogleOidcHttpClientName);
         services.TryAddSingleton<IJwtTokenService, JwtTokenService>();
-        services.TryAddSingleton<IAuthNotificationDispatcher, LoggingAuthNotificationDispatcher>();
+        services.TryAddScoped<AuthEmailTemplateRenderer>();
+        services.AddScoped<IOutboxMessageProcessor, AuthNotificationOutboxProcessor>();
+        services.TryAddScoped<IAuthNotificationDispatcher, OutboxAuthNotificationDispatcher>();
+        services.TryAddScoped<IExternalIdentityVerifier, ExternalIdentityVerifier>();
+        services.TryAddSingleton<ITokenRevocationStore>(sp =>
+        {
+            var cache = sp.GetService<ICacheService>();
+            return cache is not null
+                ? new RedisTokenRevocationStore(cache)
+                : new NullTokenRevocationStore();
+        });
+        services.AddSingleton<IAuthorizationPolicyProvider, IamPermissionPolicyProvider>();
+        services.AddSingleton<IAuthorizationHandler, IamPermissionAuthorizationHandler>();
 
         services.AddRateLimiter(rateLimiterOptions =>
         {
@@ -232,9 +266,9 @@ public static class DependencyInjection
         });
 
         services.AddAuthentication()
-            .AddJwtBearer(IamAuthenticationSchemes.PlatformBearer, options => ConfigureJwtBearer(options, jwtOptions.Platform))
-            .AddJwtBearer(IamAuthenticationSchemes.TenantBearer, options => ConfigureJwtBearer(options, jwtOptions.Tenant))
-            .AddJwtBearer(IamAuthenticationSchemes.AcademyBearer, options => ConfigureJwtBearer(options, jwtOptions.Academy));
+            .AddJwtBearer(IamAuthenticationSchemes.PlatformBearer, options => ConfigureJwtBearer(options, jwtOptions.Platform, IdentityContext.Platform))
+            .AddJwtBearer(IamAuthenticationSchemes.TenantBearer, options => ConfigureJwtBearer(options, jwtOptions.Tenant, IdentityContext.Tenant))
+            .AddJwtBearer(IamAuthenticationSchemes.AcademyBearer, options => ConfigureJwtBearer(options, jwtOptions.Academy, IdentityContext.Academy));
 
         services.AddAuthorizationBuilder()
             .AddPolicy(IamAuthorizationPolicies.PlatformAuthenticated, policy =>
@@ -243,11 +277,25 @@ public static class DependencyInjection
                 policy.RequireAuthenticatedUser();
                 policy.RequireClaim(ActorClaimTypes.IdentityContext, IdentityContext.Platform.ToString());
             })
+            .AddPolicy(IamAuthorizationPolicies.PlatformAal2, policy =>
+            {
+                policy.AddAuthenticationSchemes(IamAuthenticationSchemes.PlatformBearer);
+                policy.RequireAuthenticatedUser();
+                policy.RequireClaim(ActorClaimTypes.IdentityContext, IdentityContext.Platform.ToString());
+                policy.RequireClaim("amr", "mfa");
+            })
             .AddPolicy(IamAuthorizationPolicies.TenantAuthenticated, policy =>
             {
                 policy.AddAuthenticationSchemes(IamAuthenticationSchemes.TenantBearer);
                 policy.RequireAuthenticatedUser();
                 policy.RequireClaim(ActorClaimTypes.IdentityContext, IdentityContext.Tenant.ToString());
+            })
+            .AddPolicy(IamAuthorizationPolicies.TenantAal2, policy =>
+            {
+                policy.AddAuthenticationSchemes(IamAuthenticationSchemes.TenantBearer);
+                policy.RequireAuthenticatedUser();
+                policy.RequireClaim(ActorClaimTypes.IdentityContext, IdentityContext.Tenant.ToString());
+                policy.RequireClaim("amr", "mfa");
             })
             .AddPolicy(IamAuthorizationPolicies.ControlPlaneAuthenticated, policy =>
             {
@@ -263,12 +311,22 @@ public static class DependencyInjection
                 policy.AddAuthenticationSchemes(IamAuthenticationSchemes.AcademyBearer);
                 policy.RequireAuthenticatedUser();
                 policy.RequireClaim(ActorClaimTypes.IdentityContext, IdentityContext.Academy.ToString());
+            })
+            .AddPolicy(IamAuthorizationPolicies.AcademyAal2, policy =>
+            {
+                policy.AddAuthenticationSchemes(IamAuthenticationSchemes.AcademyBearer);
+                policy.RequireAuthenticatedUser();
+                policy.RequireClaim(ActorClaimTypes.IdentityContext, IdentityContext.Academy.ToString());
+                policy.RequireClaim("amr", "mfa");
             });
 
         return services;
     }
 
-    private static void ConfigureJwtBearer(JwtBearerOptions options, IamContextJwtOptions contextOptions)
+    private static void ConfigureJwtBearer(
+        JwtBearerOptions options,
+        IamContextJwtOptions contextOptions,
+        IdentityContext expectedContext)
     {
         if (string.IsNullOrWhiteSpace(contextOptions.SigningKey) ||
             Encoding.UTF8.GetByteCount(contextOptions.SigningKey) < 32)
@@ -285,8 +343,41 @@ public static class DependencyInjection
             ValidAudience = contextOptions.Audience,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(contextOptions.SigningKey)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+            RequireSignedTokens = true,
+            RequireExpirationTime = true,
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromSeconds(30)
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async ctx =>
+            {
+                var revocationStore = ctx.HttpContext.RequestServices.GetService<ITokenRevocationStore>();
+                if (revocationStore is null || ctx.Principal is null)
+                    return;
+
+                var sidRaw = ctx.Principal.FindFirst("sid")?.Value;
+                var actorIdRaw = ctx.Principal.FindFirst(ActorClaimTypes.ActorId)?.Value;
+                var iatRaw = ctx.Principal.FindFirst(JwtRegisteredClaimNames.Iat)?.Value;
+
+                Guid.TryParse(sidRaw, out var sessionId);
+                Guid.TryParse(actorIdRaw, out var actorId);
+                var issuedAtUtc = long.TryParse(iatRaw, out var unixIat)
+                    ? DateTimeOffset.FromUnixTimeSeconds(unixIat)
+                    : DateTimeOffset.MinValue;
+
+                var isRevoked = await revocationStore.IsTokenRevokedAsync(
+                    expectedContext,
+                    sessionId,
+                    actorId,
+                    issuedAtUtc,
+                    ctx.HttpContext.RequestAborted);
+
+                if (isRevoked)
+                    ctx.Fail("Access token has been revoked.");
+            }
         };
     }
 }

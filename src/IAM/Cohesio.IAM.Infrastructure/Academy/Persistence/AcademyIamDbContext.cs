@@ -1,4 +1,8 @@
 using System;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Application.Abstractions.Inbox;
+using Cohesio.BuildingBlocks.Application.Abstractions.Outbox;
+using Cohesio.BuildingBlocks.Infrastructure.Persistence;
 using Cohesio.IAM.Domain.Academy.Accounts;
 using Cohesio.IAM.Domain.Academy.Delegations;
 using Cohesio.IAM.Domain.Academy.Memberships;
@@ -33,6 +37,9 @@ public sealed class AcademyIamDbContext(DbContextOptions<AcademyIamDbContext> op
     public DbSet<AcademyAuthSession> AuthSessions => Set<AcademyAuthSession>();
     public DbSet<AcademyMfaChallenge> MfaChallenges => Set<AcademyMfaChallenge>();
     public DbSet<AcademyPasswordResetToken> PasswordResetTokens => Set<AcademyPasswordResetToken>();
+    public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();
+    public DbSet<InboxMessage> InboxMessages => Set<InboxMessage>();
+    public DbSet<IdempotencyRecord> IdempotencyRecords => Set<IdempotencyRecord>();
 
     /// <summary>Configures Academy IAM entities, isolated Identity tables, unique indexes, value conversions, and audit columns.</summary>
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -59,5 +66,7 @@ public sealed class AcademyIamDbContext(DbContextOptions<AcademyIamDbContext> op
         modelBuilder.ApplyConfiguration(new AcademyAuthSessionConfiguration());
         modelBuilder.ApplyConfiguration(new AcademyMfaChallengeConfiguration());
         modelBuilder.ApplyConfiguration(new AcademyPasswordResetTokenConfiguration());
+        modelBuilder.ConfigureOutboxAndInbox(Schema);
+        modelBuilder.ConfigureIdempotencyRecords(Schema);
     }
 }

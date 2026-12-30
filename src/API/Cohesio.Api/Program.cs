@@ -1,16 +1,20 @@
 using System;
 using System.Linq;
 using System.Text.Json;
+using Cohesio.Api.Development;
 using Cohesio.Api.Health;
 using Cohesio.Api.OpenApi;
 using Cohesio.Api.Providers;
 using Cohesio.BuildingBlocks.Application;
+using Cohesio.BuildingBlocks.Application.Abstractions.Outbox;
 using Cohesio.BuildingBlocks.Application.Behaviors;
 using Cohesio.BuildingBlocks.Infrastructure;
 using Cohesio.BuildingBlocks.Infrastructure.Caching;
+using Cohesio.BuildingBlocks.Infrastructure.Email;
 using Cohesio.BuildingBlocks.Presentation;
 using Cohesio.IAM.Application;
 using Cohesio.IAM.Application.Academy.Abstractions;
+using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Infrastructure;
 using Cohesio.IAM.Infrastructure.Academy.Persistence;
 using Cohesio.IAM.Infrastructure.Authentication;
@@ -53,6 +57,10 @@ builder.Services.AddBuildingBlocksApplication(
 builder.Services.ConfigureBuildingBlockInfrastructure();
 builder.Services.AddBuildingBlocksPresentation();
 builder.Services.AddRedisCache(redisConnectionString, redisInstanceName);
+builder.Services.Configure<OutboxDispatchOptions>(
+    builder.Configuration.GetSection(OutboxDispatchOptions.SectionName));
+builder.Services.AddSmtpEmailSender(options =>
+    builder.Configuration.GetSection(SmtpEmailOptions.SectionName).Bind(options));
 
 // 3. IAM module composition (Application, isolated Platform/Tenant/Academy Infrastructure & Auth)
 builder.Services.AddScoped<IAcademyConnectionStringProvider, ConfigurationAcademyConnectionStringProvider>();
@@ -62,8 +70,22 @@ builder.Services.AddIamApplication();
 builder.Services.AddPlatformIamInfrastructure(controlPlaneConnectionString);
 builder.Services.AddTenantIamInfrastructure(controlPlaneConnectionString);
 builder.Services.AddAcademyIamInfrastructure();
-builder.Services.AddIamAuthentication(options =>
-    builder.Configuration.GetSection(IamJwtOptions.SectionName).Bind(options));
+
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.Configure<DevelopmentSeedOptions>(
+        builder.Configuration.GetSection(DevelopmentSeedOptions.SectionName));
+}
+
+builder.Services.AddIamAuthentication(
+    options => builder.Configuration.GetSection(IamJwtOptions.SectionName).Bind(options),
+    external => builder.Configuration.GetSection(ExternalAuthOptions.SectionName).Bind(external),
+    email =>
+    {
+        builder.Configuration.GetSection(AuthEmailOptions.SectionName).Bind(email);
+        if (!builder.Environment.IsDevelopment())
+            email.LogTokensInDevelopment = false;
+    });
 
 // 4. OpenAPI 3.1 + Scalar Interactive API Reference
 builder.Services.AddOpenApi("v1", options =>
@@ -97,6 +119,8 @@ app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
+    await DevelopmentIamSeeder.SeedAsync(app.Services);
+
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
     {

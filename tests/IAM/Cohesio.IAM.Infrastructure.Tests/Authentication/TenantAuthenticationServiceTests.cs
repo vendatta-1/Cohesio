@@ -1,5 +1,6 @@
 using System;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Caching;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Domain.Identifiers;
@@ -54,6 +55,8 @@ public sealed class TenantAuthenticationServiceTests
             o.Academy.SigningKey = "academy-test-secret-signing-key-at-least-32-bytes!!";
         });
 
+        services.AddSingleton<ICacheService, InMemoryTestCacheService>();
+        services.AddSingleton<ITokenRevocationStore, RedisTokenRevocationStore>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddScoped<ITenantAccountRepository, TenantAccountRepository>();
         services.AddScoped<ITenantMembershipRepository, TenantMembershipRepository>();
@@ -156,5 +159,31 @@ public sealed class TenantAuthenticationServiceTests
         Assert.True(extSignIn.IsSuccess);
         Assert.Equal(account.Id.Value, extSignIn.Value.ActorId);
         Assert.Equal(tenantId, extSignIn.Value.ContextId);
+    }
+
+    [Fact]
+    public async Task ProvisionAccount_creates_identity_domain_account_and_initial_membership_for_signin()
+    {
+        var (provider, _) = BuildHost();
+        using var scope = provider.CreateScope();
+
+        var auth = scope.ServiceProvider.GetRequiredService<ITenantAuthenticationService>();
+        var tenantId = Guid.NewGuid();
+        var platformActor = new ActorReference(Guid.NewGuid(), ActorType.Human, IdentityContext.Platform);
+
+        var provisioned = await auth.ProvisionAccountAsync(
+            "owner@acme.io",
+            "Acme Owner",
+            "TenantProv!2026",
+            initialTenantId: tenantId,
+            activateImmediately: true,
+            platformActor);
+
+        Assert.True(provisioned.IsSuccess);
+
+        var signIn = await auth.SignInAsync("owner@acme.io", "TenantProv!2026", tenantId, "Browser", "127.0.0.1");
+        Assert.True(signIn.IsSuccess);
+        Assert.Equal(provisioned.Value, signIn.Value.ActorId);
+        Assert.Equal(tenantId, signIn.Value.ContextId);
     }
 }

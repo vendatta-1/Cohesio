@@ -1,10 +1,14 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Academy.Delegations;
 using Cohesio.IAM.Application.Academy.Delegations.Create;
 using Cohesio.IAM.Application.Academy.Delegations.Revoke;
+using Cohesio.IAM.Domain.Academy.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -31,7 +35,10 @@ public static class AcademyDelegationEndpoints
             var scopedCommand = command with { AcademyId = academyId };
             var result = await sender.Send(scopedCommand, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/v1/academy/iam/academies/{academyId}/delegations/{id}");
-        }).WithName("CreateAcademyDelegation");
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.DelegationsCreate)
+        .WithIdempotency(IdempotencyScope.Academy, "academy.delegations.create")
+        .WithName("CreateAcademyDelegation");
 
         group.MapPost("/{delegationId:guid}/revoke", async (
             Guid academyId,
@@ -44,7 +51,9 @@ public static class AcademyDelegationEndpoints
                 new RevokeAcademyDelegationCommand(academyId, delegationId, request?.Reason),
                 cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RevokeAcademyDelegation");
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.DelegationsRevoke)
+        .WithName("RevokeAcademyDelegation");
 
         return group;
     }

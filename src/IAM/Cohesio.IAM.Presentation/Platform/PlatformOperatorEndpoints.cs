@@ -1,8 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
 using Cohesio.BuildingBlocks.Application.Abstractions.Pagination;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
+using Cohesio.IAM.Application.Platform.Authentication;
 using Cohesio.IAM.Application.Platform.Operators;
 using Cohesio.IAM.Application.Platform.Operators.Activate;
 using Cohesio.IAM.Application.Platform.Operators.Create;
@@ -12,6 +15,8 @@ using Cohesio.IAM.Application.Platform.Operators.List;
 using Cohesio.IAM.Application.Platform.Operators.Reactivate;
 using Cohesio.IAM.Application.Platform.Operators.Suspend;
 using Cohesio.IAM.Domain.Platform.Operators;
+using Cohesio.IAM.Domain.Platform.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -25,7 +30,7 @@ namespace Cohesio.IAM.Presentation.Platform;
 /// </summary>
 public static class PlatformOperatorEndpoints
 {
-    /// <summary>Maps Platform Operator creation, query, and lifecycle transition endpoints.</summary>
+    /// <summary>Maps Platform Operator creation, credential-aware provisioning, query, and lifecycle transition endpoints.</summary>
     public static RouteGroupBuilder MapPlatformOperatorEndpoints(this RouteGroupBuilder platformGroup)
     {
         var group = platformGroup.MapGroup("/operators").WithTags("Platform IAM - Operators");
@@ -37,7 +42,22 @@ public static class PlatformOperatorEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/platform/v1/operators/{id}");
-        }).WithName("CreatePlatformOperator");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsCreate)
+        .WithIdempotency(IdempotencyScope.Platform, "platform.operators.create")
+        .WithName("CreatePlatformOperator");
+
+        group.MapPost("/provision", async (
+            [FromBody] ProvisionPlatformOperatorCommand command,
+            ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(command, cancellationToken);
+            return result.ToCreatedOrProblem(id => $"/api/platform/v1/operators/{id}");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsCreate)
+        .WithIdempotency(IdempotencyScope.Platform, "platform.operators.provision")
+        .WithName("ProvisionPlatformOperator");
 
         group.MapGet("/", async (
             [FromQuery] int pageNumber,
@@ -49,7 +69,9 @@ public static class PlatformOperatorEndpoints
             var pagination = new PaginationRequest(pageNumber <= 0 ? 1 : pageNumber, pageSize <= 0 ? 20 : pageSize);
             var result = await sender.Send(new ListPlatformOperatorsQuery(pagination, status), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("ListPlatformOperators");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsView)
+        .WithName("ListPlatformOperators");
 
         group.MapGet("/{operatorId:guid}", async (
             Guid operatorId,
@@ -58,7 +80,9 @@ public static class PlatformOperatorEndpoints
         {
             var result = await sender.Send(new GetPlatformOperatorByIdQuery(operatorId), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("GetPlatformOperatorById");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsView)
+        .WithName("GetPlatformOperatorById");
 
         group.MapPost("/{operatorId:guid}/activate", async (
             Guid operatorId,
@@ -67,7 +91,9 @@ public static class PlatformOperatorEndpoints
         {
             var result = await sender.Send(new ActivatePlatformOperatorCommand(operatorId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("ActivatePlatformOperator");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsActivate)
+        .WithName("ActivatePlatformOperator");
 
         group.MapPost("/{operatorId:guid}/suspend", async (
             Guid operatorId,
@@ -76,7 +102,9 @@ public static class PlatformOperatorEndpoints
         {
             var result = await sender.Send(new SuspendPlatformOperatorCommand(operatorId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("SuspendPlatformOperator");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsSuspend)
+        .WithName("SuspendPlatformOperator");
 
         group.MapPost("/{operatorId:guid}/reactivate", async (
             Guid operatorId,
@@ -85,7 +113,9 @@ public static class PlatformOperatorEndpoints
         {
             var result = await sender.Send(new ReactivatePlatformOperatorCommand(operatorId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("ReactivatePlatformOperator");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsReactivate)
+        .WithName("ReactivatePlatformOperator");
 
         group.MapPost("/{operatorId:guid}/deactivate", async (
             Guid operatorId,
@@ -94,7 +124,9 @@ public static class PlatformOperatorEndpoints
         {
             var result = await sender.Send(new DeactivatePlatformOperatorCommand(operatorId), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("DeactivatePlatformOperator");
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.OperatorsDeactivate)
+        .WithName("DeactivatePlatformOperator");
 
         return group;
     }

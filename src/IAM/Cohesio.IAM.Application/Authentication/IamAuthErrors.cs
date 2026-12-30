@@ -60,6 +60,18 @@ public static class IamAuthErrors
     public static Error ExternalLoginAlreadyLinked() =>
         Error.Conflict(IamAuthErrorCodes.ExternalLoginAlreadyLinked, "This external identity is already linked to an account.");
 
+    /// <summary>Returns a 400 validation failure when an external identity provider is disabled or not configured.</summary>
+    public static Error ExternalProviderDisabled(ExternalAuthProvider provider) =>
+        Error.Validation(IamAuthErrorCodes.ExternalProviderDisabled, $"External authentication provider '{provider}' is not enabled.");
+
+    /// <summary>Returns a 401 failure when an external ID token or OAuth authorization code cannot be cryptographically verified.</summary>
+    public static Error ExternalTokenInvalid() =>
+        Error.Unauthorized(IamAuthErrorCodes.ExternalTokenInvalid, "The external identity assertion or authorization code is invalid or expired.");
+
+    /// <summary>Returns a 400 validation failure when an OAuth CSRF state nonce is missing, expired, or mismatched.</summary>
+    public static Error ExternalStateInvalid() =>
+        Error.Validation(IamAuthErrorCodes.ExternalStateInvalid, "The OAuth state parameter is invalid or has expired.");
+
     /// <summary>Returns a 403 failure when the authenticated user has no active membership in the requested Tenant or Academy context.</summary>
     public static Error MembershipRequired() =>
         Error.Forbidden(IamAuthErrorCodes.MembershipRequired, "An active membership is required for the requested context.");

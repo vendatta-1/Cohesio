@@ -1,11 +1,15 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Tenant.RoleAssignments;
 using Cohesio.IAM.Application.Tenant.RoleAssignments.Assign;
 using Cohesio.IAM.Application.Tenant.RoleAssignments.ListByMembership;
 using Cohesio.IAM.Application.Tenant.RoleAssignments.Revoke;
+using Cohesio.IAM.Domain.Tenant.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -30,7 +34,10 @@ public static class TenantRoleAssignmentEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/v1/tenant-iam/role-assignments/{id}");
-        }).WithName("AssignTenantRole");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesAssign)
+        .WithIdempotency(IdempotencyScope.Tenant, "tenant.role-assignments.create")
+        .WithName("AssignTenantRole");
 
         tenantGroup.MapGet("/memberships/{membershipId:guid}/role-assignments", async (
             Guid membershipId,
@@ -39,7 +46,9 @@ public static class TenantRoleAssignmentEndpoints
         {
             var result = await sender.Send(new ListTenantMembershipRoleAssignmentsQuery(membershipId), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("ListTenantMembershipRoleAssignments").WithTags("Tenant IAM - Role Assignments");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesRead)
+        .WithName("ListTenantMembershipRoleAssignments").WithTags("Tenant IAM - Role Assignments");
 
         group.MapPost("/{assignmentId:guid}/revoke", async (
             Guid assignmentId,
@@ -49,7 +58,9 @@ public static class TenantRoleAssignmentEndpoints
         {
             var result = await sender.Send(new RevokeTenantRoleAssignmentCommand(assignmentId, request?.Reason), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RevokeTenantRoleAssignment");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesRevoke)
+        .WithName("RevokeTenantRoleAssignment");
 
         return group;
     }

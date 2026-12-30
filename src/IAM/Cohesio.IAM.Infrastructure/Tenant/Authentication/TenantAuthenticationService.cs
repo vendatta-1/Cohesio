@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Results;
 using Cohesio.BuildingBlocks.Domain.Enums;
+using Cohesio.BuildingBlocks.Domain.Identifiers;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Tenant.Abstractions;
 using Cohesio.IAM.Application.Tenant.Authentication;
@@ -31,6 +32,7 @@ public sealed class TenantAuthenticationService(
     ITenantAccountRepository accountRepository,
     ITenantMembershipRepository membershipRepository,
     IJwtTokenService jwtTokenService,
+    ITokenRevocationStore tokenRevocationStore,
     IAuthNotificationDispatcher notificationDispatcher,
     IClock clock) : ITenantAuthenticationService
 {
@@ -286,7 +288,7 @@ public sealed class TenantAuthenticationService(
         {
             if (existingSession.ReplacedBySessionId is not null)
             {
-                await RevokeTokenFamilyAsync(existingSession.TokenFamilyId, nowUtc, cancellationToken);
+                await RevokeTokenFamilyAsync(existingSession.TokenFamilyId, existingSession.TenantAccountId, nowUtc, cancellationToken);
                 return Result.Failure<AuthTokenPairDto>(IamAuthErrors.RefreshTokenReplayDetected());
             }
 
@@ -359,6 +361,7 @@ public sealed class TenantAuthenticationService(
         {
             session.RevokedAtUtc = nowUtc;
             await dbContext.SaveChangesAsync(cancellationToken);
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Tenant, session.Id, AccessTokenTtl(), cancellationToken);
         }
 
         return Result.Success();
@@ -635,9 +638,70 @@ public sealed class TenantAuthenticationService(
         {
             session.RevokedAtUtc = clock.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Tenant, session.Id, AccessTokenTtl(), cancellationToken);
         }
 
         return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<Guid>> ProvisionAccountAsync(
+        string email,
+        string displayName,
+        string initialPassword,
+        Guid? initialTenantId,
+        bool activateImmediately,
+        ActorReference actor,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
+            return Result.Failure<Guid>(TenantIamErrors.DomainRuleViolation($"A Tenant account with email '{normalizedEmail}' already exists."));
+
+        var identityUser = new TenantIdentityUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            DisplayName = displayName.Trim(),
+            EmailConfirmed = true
+        };
+
+        var createResult = await userManager.CreateAsync(identityUser, initialPassword);
+        if (!createResult.Succeeded)
+            return Result.Failure<Guid>(MapIdentityPasswordError(createResult, TenantIamErrors.DomainRuleViolation("Failed to provision Tenant identity user.")));
+
+        var nowUtc = clock.UtcNow;
+        var account = TenantAccount.Create(
+            TenantAccountId.New(),
+            new TenantIdentityUserId(identityUser.Id),
+            displayName.Trim(),
+            normalizedEmail,
+            nowUtc,
+            actor);
+
+        if (activateImmediately)
+            account.Activate(nowUtc, actor);
+
+        await accountRepository.AddAsync(account, cancellationToken);
+
+        if (initialTenantId.HasValue && initialTenantId.Value != Guid.Empty)
+        {
+            var membership = TenantMembership.Create(
+                TenantMembershipId.New(),
+                account.Id,
+                initialTenantId.Value,
+                nowUtc,
+                actor);
+
+            if (activateImmediately)
+                membership.Activate(nowUtc, actor);
+
+            await membershipRepository.AddAsync(membership, cancellationToken);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result.Success(account.Id.Value);
     }
 
     private async Task<Result<Guid>> ResolveActiveTenantIdAsync(
@@ -712,6 +776,8 @@ public sealed class TenantAuthenticationService(
         var contextOptions = jwtTokenService.GetContextOptions(IdentityContext.Tenant);
         var rawRefreshToken = jwtTokenService.GenerateOpaqueToken(48);
         var refreshExpiresAtUtc = nowUtc.AddDays(contextOptions.RefreshTokenLifetimeDays);
+
+        await EnforceConcurrentSessionLimitAsync(accountId, contextOptions.MaxConcurrentSessions, nowUtc, cancellationToken);
 
         var session = new TenantAuthSession
         {
@@ -799,7 +865,7 @@ public sealed class TenantAuthenticationService(
             newSession.Id);
     }
 
-    private async Task RevokeTokenFamilyAsync(Guid tokenFamilyId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    private async Task RevokeTokenFamilyAsync(Guid tokenFamilyId, Guid accountId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
         var familySessions = await dbContext.AuthSessions
             .Where(x => x.TokenFamilyId == tokenFamilyId && x.RevokedAtUtc == null)
@@ -810,6 +876,22 @@ public sealed class TenantAuthenticationService(
 
         if (familySessions.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        var ttl = AccessTokenTtl();
+        foreach (var session in familySessions)
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Tenant, session.Id, ttl, cancellationToken);
+
+        var account = await accountRepository.GetByIdAsync(new TenantAccountId(accountId), cancellationToken);
+        if (account is not null)
+        {
+            var user = await userManager.FindByIdAsync(account.IdentityUserId.Value.ToString("D"));
+            if (!string.IsNullOrWhiteSpace(user?.Email))
+            {
+                await notificationDispatcher.DispatchAsync(
+                    new AuthNotificationMessage(IdentityContext.Tenant, AuthNotificationType.SecurityAlert, user.Email, Token: null, ExpiresAtUtc: null, ContextId: null),
+                    cancellationToken);
+            }
+        }
     }
 
     private async Task RevokeAllAccountSessionsAsync(Guid accountId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
@@ -823,7 +905,34 @@ public sealed class TenantAuthenticationService(
 
         if (activeSessions.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        await tokenRevocationStore.RevokeAllForActorAsync(IdentityContext.Tenant, accountId, nowUtc, AccessTokenTtl(), cancellationToken);
     }
+
+    private async Task EnforceConcurrentSessionLimitAsync(Guid accountId, int maxConcurrentSessions, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        if (maxConcurrentSessions <= 0)
+            return;
+
+        var activeSessions = await dbContext.AuthSessions
+            .Where(x => x.TenantAccountId == accountId && x.RevokedAtUtc == null && x.ExpiresAtUtc > nowUtc)
+            .OrderBy(x => x.IssuedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        var excessCount = activeSessions.Count - maxConcurrentSessions + 1;
+        if (excessCount <= 0)
+            return;
+
+        var ttl = AccessTokenTtl();
+        foreach (var oldest in activeSessions.Take(excessCount))
+        {
+            oldest.RevokedAtUtc = nowUtc;
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Tenant, oldest.Id, ttl, cancellationToken);
+        }
+    }
+
+    private TimeSpan AccessTokenTtl() =>
+        TimeSpan.FromMinutes(jwtTokenService.GetContextOptions(IdentityContext.Tenant).AccessTokenLifetimeMinutes);
 
     private static string NormalizeCode(string code) =>
         code.Replace(" ", string.Empty, StringComparison.Ordinal)

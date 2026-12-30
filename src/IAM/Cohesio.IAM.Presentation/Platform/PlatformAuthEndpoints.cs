@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Platform.Authentication;
+using Cohesio.IAM.Presentation.Authentication;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -18,6 +19,9 @@ namespace Cohesio.IAM.Presentation.Platform;
 /// </summary>
 public static class PlatformAuthEndpoints
 {
+    private const string RefreshCookieName = "cohesio_platform_rt";
+    private const string RefreshCookiePath = "/api/platform/v1/auth/refresh";
+
     /// <summary>Maps all public and authenticated Platform IAM authentication endpoints.</summary>
     public static RouteGroupBuilder MapPlatformAuthEndpoints(this RouteGroupBuilder platformGroup)
     {
@@ -36,6 +40,11 @@ public static class PlatformAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -55,6 +64,11 @@ public static class PlatformAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -62,18 +76,23 @@ public static class PlatformAuthEndpoints
         .WithName("PlatformVerifyMfa");
 
         authGroup.MapPost("/refresh", async (
-            [FromBody] RefreshPlatformSessionCommand command,
+            [FromBody] RefreshPlatformSessionCommand? command,
             HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
-            var enriched = command with
-            {
-                UserAgent = command.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
-                IpAddress = command.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString()
-            };
+            var token = RefreshTokenCookieHelper.ResolveRefreshToken(httpContext, command?.RefreshToken, RefreshCookieName);
+            var enriched = new RefreshPlatformSessionCommand(
+                token,
+                command?.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
+                command?.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString());
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -109,10 +128,12 @@ public static class PlatformAuthEndpoints
 
         protectedAuth.MapPost("/sign-out", async (
             [FromBody] SignOutPlatformOperatorCommand? command,
+            HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(command ?? new SignOutPlatformOperatorCommand(), cancellationToken);
+            RefreshTokenCookieHelper.ClearRefreshCookie(httpContext, RefreshCookieName, RefreshCookiePath);
             return result.ToNoContentOrProblem();
         }).WithName("PlatformSignOut");
 

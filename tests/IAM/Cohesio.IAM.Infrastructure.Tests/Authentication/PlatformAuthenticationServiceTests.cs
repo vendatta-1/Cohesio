@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Caching;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Domain.Identifiers;
@@ -59,6 +60,8 @@ public sealed class PlatformAuthenticationServiceTests
             o.Academy.SigningKey = "academy-test-secret-signing-key-at-least-32-bytes!!";
         });
 
+        services.AddSingleton<ICacheService, InMemoryTestCacheService>();
+        services.AddSingleton<ITokenRevocationStore, RedisTokenRevocationStore>();
         services.AddSingleton<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IPlatformOperatorRepository, PlatformOperatorRepository>();
         services.AddScoped<IPlatformRoleRepository, PlatformRoleRepository>();
@@ -151,7 +154,8 @@ public sealed class PlatformAuthenticationServiceTests
         var secondRefresh = rotated.Value.RefreshToken;
         Assert.NotEqual(firstRefresh, secondRefresh);
 
-        // Replay the already-rotated first refresh token -> must detect replay and revoke the whole family!
+        // Replay the already-rotated first refresh token -> must detect replay, revoke the whole family,
+        // push instant Redis revocation, and dispatch a SecurityAlert!
         var replay = await auth.RefreshSessionAsync(firstRefresh, "Attacker", "192.0.2.99");
         Assert.True(replay.IsFailure);
         Assert.Equal(IamAuthErrorCodes.RefreshTokenReplayDetected.Value, replay.Error.Code);
@@ -160,6 +164,80 @@ public sealed class PlatformAuthenticationServiceTests
         var compromisedFollowUp = await auth.RefreshSessionAsync(secondRefresh, "Agent1", "10.0.0.1");
         Assert.True(compromisedFollowUp.IsFailure);
         Assert.Equal(IamAuthErrorCodes.RefreshTokenInvalid.Value, compromisedFollowUp.Error.Code);
+    }
+
+    [Fact]
+    public async Task Replay_attack_dispatches_security_alert_and_eviction_caps_concurrent_sessions()
+    {
+        var (provider, clock, dispatcher) = BuildHost();
+        using var scope = provider.CreateScope();
+
+        var (_, platformOperator) = await SeedOperatorAsync(scope, clock.UtcNow, "cap@cohesio.io", "Str0ng!PlatformPass1");
+        var auth = scope.ServiceProvider.GetRequiredService<IPlatformAuthenticationService>();
+        var revocationStore = scope.ServiceProvider.GetRequiredService<ITokenRevocationStore>();
+        var db = scope.ServiceProvider.GetRequiredService<PlatformIamDbContext>();
+
+        // Create 6 sessions (default MaxConcurrentSessions = 5) -> oldest session must be evicted in DB & Redis
+        string? oldestRefresh = null;
+        for (var i = 0; i < 6; i++)
+        {
+            clock.Advance(TimeSpan.FromSeconds(10));
+            var res = await auth.SignInAsync("cap@cohesio.io", "Str0ng!PlatformPass1", $"Device-{i}", "10.0.0.1");
+            Assert.True(res.IsSuccess);
+            if (i == 0)
+                oldestRefresh = res.Value.Tokens!.RefreshToken;
+        }
+
+        var sessions = await db.AuthSessions
+            .Where(s => s.PlatformOperatorId == platformOperator.Id.Value)
+            .OrderBy(s => s.IssuedAtUtc)
+            .ToListAsync();
+
+        Assert.Equal(6, sessions.Count);
+        Assert.NotNull(sessions[0].RevokedAtUtc);
+        Assert.Equal(5, sessions.Count(s => s.RevokedAtUtc == null));
+        Assert.True(await revocationStore.IsTokenRevokedAsync(
+            IdentityContext.Platform,
+            sessions[0].Id,
+            platformOperator.Id.Value,
+            sessions[0].IssuedAtUtc));
+
+        // Oldest evicted refresh token cannot be used
+        var evictedRefresh = await auth.RefreshSessionAsync(oldestRefresh!, "Device-0", "10.0.0.1");
+        Assert.True(evictedRefresh.IsFailure);
+
+        // Rotate newest session and replay -> SecurityAlert dispatched
+        var newestSignIn = await auth.SignInAsync("cap@cohesio.io", "Str0ng!PlatformPass1", "ReplayDevice", "10.0.0.2");
+        var r1 = newestSignIn.Value.Tokens!.RefreshToken;
+        var r2 = await auth.RefreshSessionAsync(r1, "ReplayDevice", "10.0.0.2");
+        Assert.True(r2.IsSuccess);
+
+        var replay = await auth.RefreshSessionAsync(r1, "Attacker", "198.51.100.7");
+        Assert.True(replay.IsFailure);
+        Assert.Contains(dispatcher.Messages, m => m.Type == AuthNotificationType.SecurityAlert);
+    }
+
+    [Fact]
+    public async Task ProvisionOperator_creates_identity_and_domain_operator_ready_for_signin()
+    {
+        var (provider, _, _) = BuildHost();
+        using var scope = provider.CreateScope();
+
+        var auth = scope.ServiceProvider.GetRequiredService<IPlatformAuthenticationService>();
+        var adminActor = new ActorReference(Guid.NewGuid(), ActorType.Human, IdentityContext.Platform);
+
+        var provisioned = await auth.ProvisionOperatorAsync(
+            "new.ops@cohesio.io",
+            "New Ops",
+            "Provisioned!Pass2026",
+            activateImmediately: true,
+            adminActor);
+
+        Assert.True(provisioned.IsSuccess);
+
+        var signIn = await auth.SignInAsync("new.ops@cohesio.io", "Provisioned!Pass2026", "Scalar", "127.0.0.1");
+        Assert.True(signIn.IsSuccess);
+        Assert.Equal(provisioned.Value, signIn.Value.ActorId);
     }
 
     [Fact]

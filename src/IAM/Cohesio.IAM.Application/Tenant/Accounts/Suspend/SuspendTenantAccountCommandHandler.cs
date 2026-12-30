@@ -1,10 +1,13 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Actors;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Messaging;
 using Cohesio.BuildingBlocks.Application.Results;
+using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Domain.Exceptions;
+using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Tenant.Abstractions;
 using Cohesio.IAM.Application.Tenant.Errors;
 using Cohesio.IAM.Domain.Tenant.Accounts;
@@ -13,15 +16,18 @@ namespace Cohesio.IAM.Application.Tenant.Accounts.Suspend;
 
 /// <summary>
 /// Handles <see cref="SuspendTenantAccountCommand"/> by transitioning an active Tenant account to Suspended
-/// without deleting its Tenant memberships or historical records.
+/// without deleting its Tenant memberships or historical records, and immediately revoking active access tokens.
 /// </summary>
 public sealed class SuspendTenantAccountCommandHandler(
     ITenantAccountRepository accountRepository,
     ITenantIamUnitOfWork unitOfWork,
     ICurrentActor currentActor,
-    IClock clock) : ICommandHandler<SuspendTenantAccountCommand>
+    IClock clock,
+    ITokenRevocationStore? tokenRevocationStore = null) : ICommandHandler<SuspendTenantAccountCommand>
 {
-    /// <summary>Executes the account suspension use case and persists changes via the Tenant IAM unit of work.</summary>
+    private static readonly TimeSpan RevocationWindow = TimeSpan.FromHours(1);
+
+    /// <summary>Executes the account suspension use case, persists changes, and revokes active access tokens.</summary>
     public async Task<Result> Handle(SuspendTenantAccountCommand request, CancellationToken cancellationToken)
     {
         var actorResult = TenantActorGuard.RequireControlPlaneActor(currentActor);
@@ -34,8 +40,20 @@ public sealed class SuspendTenantAccountCommandHandler(
 
         try
         {
-            account.Suspend(clock.UtcNow, actorResult.Value);
-            return await unitOfWork.SaveChangesAsync(cancellationToken);
+            var now = clock.UtcNow;
+            account.Suspend(now, actorResult.Value);
+            var saveResult = await unitOfWork.SaveChangesAsync(cancellationToken);
+            if (saveResult.IsSuccess && tokenRevocationStore is not null)
+            {
+                await tokenRevocationStore.RevokeAllForActorAsync(
+                    IdentityContext.Tenant,
+                    account.Id.Value,
+                    now,
+                    RevocationWindow,
+                    cancellationToken);
+            }
+
+            return saveResult;
         }
         catch (DomainRuleViolationException ex)
         {

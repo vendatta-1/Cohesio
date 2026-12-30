@@ -1,11 +1,15 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Academy.Roles;
 using Cohesio.IAM.Application.Academy.Roles.AddPermission;
 using Cohesio.IAM.Application.Academy.Roles.Create;
 using Cohesio.IAM.Application.Academy.Roles.GetById;
+using Cohesio.IAM.Domain.Academy.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -32,7 +36,10 @@ public static class AcademyRoleEndpoints
             var scopedCommand = command with { AcademyId = academyId };
             var result = await sender.Send(scopedCommand, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/v1/academy/iam/academies/{academyId}/roles/{id}");
-        }).WithName("CreateAcademyRole");
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.RolesCreate)
+        .WithIdempotency(IdempotencyScope.Academy, "academy.roles.create")
+        .WithName("CreateAcademyRole");
 
         group.MapGet("/{roleId:guid}", async (
             Guid academyId,
@@ -42,7 +49,9 @@ public static class AcademyRoleEndpoints
         {
             var result = await sender.Send(new GetAcademyRoleByIdQuery(academyId, roleId), cancellationToken);
             return result.ToOkOrProblem();
-        }).WithName("GetAcademyRoleById");
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.RolesRead)
+        .WithName("GetAcademyRoleById");
 
         group.MapPost("/{roleId:guid}/permissions", async (
             Guid academyId,
@@ -55,7 +64,9 @@ public static class AcademyRoleEndpoints
                 new AddPermissionToAcademyRoleCommand(academyId, roleId, request.PermissionCode),
                 cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("AddPermissionToAcademyRole");
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.RolesPermissionsManage)
+        .WithName("AddPermissionToAcademyRole");
 
         return group;
     }

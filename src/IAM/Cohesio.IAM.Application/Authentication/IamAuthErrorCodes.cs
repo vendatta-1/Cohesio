@@ -19,6 +19,9 @@ public static class IamAuthErrorCodes
     public static readonly IamAuthErrorCode ExternalEmailUnverified = new("IamAuth.ExternalEmailUnverified");
     public static readonly IamAuthErrorCode ExternalLoginNotLinked = new("IamAuth.ExternalLoginNotLinked");
     public static readonly IamAuthErrorCode ExternalLoginAlreadyLinked = new("IamAuth.ExternalLoginConflict");
+    public static readonly IamAuthErrorCode ExternalProviderDisabled = new("IamAuth.ExternalProviderDisabled");
+    public static readonly IamAuthErrorCode ExternalTokenInvalid = new("IamAuth.ExternalTokenInvalid");
+    public static readonly IamAuthErrorCode ExternalStateInvalid = new("IamAuth.ExternalStateInvalid");
     public static readonly IamAuthErrorCode MembershipRequired = new("IamAuth.MembershipRequired");
     public static readonly IamAuthErrorCode MfaEnrollmentInvalid = new("IamAuth.MfaEnrollmentInvalid");
 }

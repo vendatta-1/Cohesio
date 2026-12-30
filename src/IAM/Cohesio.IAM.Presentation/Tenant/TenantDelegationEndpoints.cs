@@ -1,10 +1,14 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
+using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Tenant.Delegations;
 using Cohesio.IAM.Application.Tenant.Delegations.Create;
 using Cohesio.IAM.Application.Tenant.Delegations.Revoke;
+using Cohesio.IAM.Domain.Tenant.Permissions;
+using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
@@ -29,7 +33,10 @@ public static class TenantDelegationEndpoints
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToCreatedOrProblem(id => $"/api/v1/tenant-iam/delegations/{id}");
-        }).WithName("CreateTenantDelegation");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.DelegationsCreate)
+        .WithIdempotency(IdempotencyScope.Tenant, "tenant.delegations.create")
+        .WithName("CreateTenantDelegation");
 
         group.MapPost("/{delegationId:guid}/revoke", async (
             Guid delegationId,
@@ -39,7 +46,9 @@ public static class TenantDelegationEndpoints
         {
             var result = await sender.Send(new RevokeTenantDelegationCommand(delegationId, request?.Reason), cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("RevokeTenantDelegation");
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.DelegationsRevoke)
+        .WithName("RevokeTenantDelegation");
 
         return group;
     }

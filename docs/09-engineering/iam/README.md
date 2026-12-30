@@ -1,9 +1,9 @@
 # Cohesio IAM Implementation Documentation
 
 **Document ID:** COH-ENG-IAM-README  
-**Current Version:** 1.2  
+**Current Version:** 1.5  
 **Status:** Under Review  
-**Date:** 2026-12-29  
+**Date:** 2026-12-30  
 **Module:** IAM (`src/IAM/Cohesio.IAM.*`)  
 **Related ADRs:** ADR-0001, ADR-0003, ADR-0017, ADR-0019, ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025
 
@@ -29,7 +29,10 @@ docs/09-engineering/iam/
 └── versions/
     ├── v1.0.md                        # Immutable published snapshot of IAM v1.0
     ├── v1.1.md                        # Immutable published snapshot of IAM v1.1 (Auth Security Hardening)
-    └── v1.2.md                        # Immutable published snapshot of IAM v1.2 (API Host, Scalar, Docker Postgres/Redis, Migrations)
+    ├── v1.2.md                        # Immutable published snapshot of IAM v1.2 (API Host, Scalar, Docker Postgres/Redis, Migrations)
+    ├── v1.3.md                        # Immutable published snapshot of IAM v1.3 (Serilog/Seq/File, Implemented DB ER & Use Cases)
+    ├── v1.4.md                        # Immutable published snapshot of IAM v1.4 (Token Hardening, Permission Policies & Day-0 Bootstrap)
+    └── v1.5.md                        # Immutable published snapshot of IAM v1.5 (Outbox/Inbox/Idempotency, SMTP/Mailpit & Pass 2 OAuth)
 ```
 
 ---
@@ -52,9 +55,11 @@ docs/09-engineering/iam/
 
 - **Current Implementation Guide:** [iam-implementation-guide.md](current/iam-implementation-guide.md)
 - **Authentication & HTTP Endpoint Catalog:** [iam-authentication-and-api.md](current/iam-authentication-and-api.md)
+- **Implemented Use Cases & Backlog (116 Commands/Queries):** [04-application/iam-application-workflows.md](../../04-application/iam-application-workflows.md)
+- **Implemented PostgreSQL Schema & ER Diagrams:** [08-data/iam-implemented-database-schema.md](../../08-data/iam-implemented-database-schema.md)
 - **IAM Change History:** [changelog.md](changelog.md)
-- **Frozen Snapshots:** [versions/v1.2.md](versions/v1.2.md) (latest) · [versions/v1.1.md](versions/v1.1.md) · [versions/v1.0.md](versions/v1.0.md)
-- **Local Development & Docker Guide:** [12-operations/local-development-guide.md](../../12-operations/local-development-guide.md)
+- **Frozen Snapshots:** [versions/v1.5.md](versions/v1.5.md) (latest) · [versions/v1.4.md](versions/v1.4.md) · [versions/v1.3.md](versions/v1.3.md) · [versions/v1.2.md](versions/v1.2.md) · [versions/v1.1.md](versions/v1.1.md) · [versions/v1.0.md](versions/v1.0.md)
+- **Local Development, Docker & Seq Guide:** [12-operations/local-development-guide.md](../../12-operations/local-development-guide.md)
 - **BuildingBlocks Change History:** [building-blocks/changelog.md](../building-blocks/changelog.md)
 - **Domain Implementation Baseline:** [iam-domain-implementation-baseline.md](../iam-domain-implementation-baseline.md)
 - **Architectural Decisions:**

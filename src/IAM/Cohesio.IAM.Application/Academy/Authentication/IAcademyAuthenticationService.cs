@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Results;
+using Cohesio.BuildingBlocks.Domain.Identifiers;
 using Cohesio.IAM.Application.Authentication;
 
 namespace Cohesio.IAM.Application.Academy.Authentication;
@@ -180,5 +181,17 @@ public interface IAcademyAuthenticationService
         Guid academyId,
         Guid accountId,
         Guid sessionId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically provisions a new <c>AcademyIdentityUser</c>, <c>AcademyAccount</c>, and <c>AcademyMembership</c>.
+    /// </summary>
+    Task<Result<Guid>> ProvisionAccountAsync(
+        Guid academyId,
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference actor,
         CancellationToken cancellationToken = default);
 }

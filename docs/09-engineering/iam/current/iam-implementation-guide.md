@@ -1,9 +1,9 @@
 # Cohesio IAM Implementation Guide
 
 **Document ID:** COH-ENG-IAM-GUIDE  
-**Version:** 1.2  
+**Version:** 1.5  
 **Status:** Under Review  
-**Date:** 2026-12-29  
+**Date:** 2026-12-30  
 **Module:** IAM (`src/IAM/Cohesio.IAM.*`)  
 **Related ADRs:** ADR-0001, ADR-0003, ADR-0017, ADR-0019, ADR-0020, ADR-0021, ADR-0022, ADR-0023, ADR-0024, ADR-0025
 
@@ -45,15 +45,18 @@ src/IAM/
 │   ├── Tenant/            # Abstractions, Authentication, Authorization, Delegations, Errors, Accounts, Memberships, RoleAssignments, Roles
 │   └── Academy/           # Abstractions, Authentication, Authorization, Delegations, Errors, Accounts, Memberships, RoleAssignments, Roles
 ├── Cohesio.IAM.Infrastructure/
-│   ├── Authentication/    # IamAuthenticationSchemes, IamJwtOptions, JwtTokenService, LoggingAuthNotificationDispatcher
-│   ├── Platform/          # Authentication (IdentityUser, Session, Challenge, Service) + Persistence (DbContext, Configs, UoW, Repos)
+│   ├── Authentication/    # IamAuthenticationSchemes, IamJwtOptions, JwtTokenService, RedisTokenRevocationStore, ExternalIdentityVerifier (Google JWKS + GitHub OAuth), OutboxAuthNotificationDispatcher, AuthNotificationOutboxProcessor, AuthEmailTemplateRenderer
+│   ├── Authorization/     # IamPermissionRequirement, IamPermissionPolicyProvider, IamPermissionAuthorizationHandler
+│   ├── Platform/          # Authentication (IdentityUser, Session, Challenge, ResetToken, Service) + Persistence (DbContext, Configs, UoW, Repos, Migrations)
 │   ├── Tenant/            # Authentication + Persistence
 │   └── Academy/           # Authentication + Persistence (per-Academy connection provider)
 └── Cohesio.IAM.Presentation/
     ├── IamEndpointRouteBuilderExtensions.cs
-    ├── Platform/          # Auth, Operator, Role, RoleAssignment, Delegation, Authorization endpoints
-    ├── Tenant/            # Auth, Account, Membership, Role, RoleAssignment, Delegation, Authorization endpoints
-    └── Academy/           # Auth, Account, Membership, Role, RoleAssignment, Delegation, Authorization endpoints
+    ├── Authentication/    # RefreshTokenCookieHelper (HttpOnly SameSite=Strict cookie transport)
+    ├── Authorization/     # IamPermissionEndpointExtensions (.RequirePlatform/Tenant/AcademyPermission)
+    ├── Platform/          # Auth, Operator (+ /provision), Role, RoleAssignment, Delegation, Authorization endpoints
+    ├── Tenant/            # Auth, Account (+ /provision), Membership, Role, RoleAssignment, Delegation, Authorization endpoints
+    └── Academy/           # Auth, Account (+ /provision), Membership, Role, RoleAssignment, Delegation, Authorization endpoints
 ```
 
 ---
@@ -113,36 +116,47 @@ src/IAM/
 
 ### 5.1 Database Schemas & Tables
 
-| DbContext | Schema | Domain Tables | Isolated Auth Tables |
+| DbContext | Schema | Domain Tables | Isolated Auth, Messaging & Idempotency Tables |
 |---|---|---|---|
-| `PlatformIamDbContext` | `platform_iam` | `operators`, `permissions`, `roles`, `role_permissions`, `role_assignments`, `delegations` | `identity_users`, `identity_user_claims`, `identity_user_logins`, `identity_user_tokens`, `auth_sessions`, `mfa_challenges`, `password_reset_tokens` |
-| `TenantIamDbContext` | `tenant_iam` | `accounts`, `memberships`, `permissions`, `roles`, `role_permissions`, `role_assignments`, `delegations` | `identity_users`, `identity_user_claims`, `identity_user_logins`, `identity_user_tokens`, `auth_sessions`, `mfa_challenges`, `password_reset_tokens` |
-| `AcademyIamDbContext` | `academy_iam` | `accounts`, `memberships`, `permissions`, `roles`, `role_permissions`, `role_assignments`, `delegations` | `identity_users`, `identity_user_claims`, `identity_user_logins`, `identity_user_tokens`, `auth_sessions`, `mfa_challenges`, `password_reset_tokens` |
+| `PlatformIamDbContext` | `platform_iam` | `operators`, `permissions`, `roles`, `role_permissions`, `role_assignments`, `delegations` | `identity_users`, `identity_user_claims`, `identity_user_logins`, `identity_user_tokens`, `auth_sessions`, `mfa_challenges`, `password_reset_tokens`, `outbox_messages`, `inbox_messages`, `idempotency_records` |
+| `TenantIamDbContext` | `tenant_iam` | `accounts`, `memberships`, `permissions`, `roles`, `role_permissions`, `role_assignments`, `delegations` | `identity_users`, `identity_user_claims`, `identity_user_logins`, `identity_user_tokens`, `auth_sessions`, `mfa_challenges`, `password_reset_tokens`, `outbox_messages`, `inbox_messages`, `idempotency_records` |
+| `AcademyIamDbContext` | `academy_iam` | `accounts`, `memberships`, `permissions`, `roles`, `role_permissions`, `role_assignments`, `delegations` | `identity_users`, `identity_user_claims`, `identity_user_logins`, `identity_user_tokens`, `auth_sessions`, `mfa_challenges`, `password_reset_tokens`, `outbox_messages`, `inbox_messages`, `idempotency_records` |
 
-### 5.2 Host Composition Example
+### 5.2 Host Composition Example (`src/API/Cohesio.Api/Program.cs`)
 
 ```csharp
-// 1. BuildingBlocks + IAM Application
-builder.Services.AddBuildingBlocksInfrastructure();
-builder.Services.AddIamApplication();
+// 1. Serilog (Console + Rolling File + Seq)
+builder.Host.UseSerilog((context, services, loggerConfiguration) =>
+    loggerConfiguration.ReadFrom.Configuration(context.Configuration).ReadFrom.Services(services).Enrich.FromLogContext());
 
-// 2. Isolated IAM Persistence & Identity Stores
+// 2. BuildingBlocks Application, Infrastructure, Redis Cache & Presentation
+builder.Services.AddBuildingBlocksApplication(
+    options => builder.Configuration.GetSection($"Cohesio:{PerformanceOptions.SectionName}").Bind(options),
+    typeof(Cohesio.IAM.Application.DependencyInjection).Assembly);
+builder.Services.ConfigureBuildingBlockInfrastructure();
+builder.Services.AddBuildingBlocksPresentation();
+builder.Services.AddRedisCache(redisConnectionString, redisInstanceName);
+
+// 3. Isolated IAM Persistence & Identity Stores
 builder.Services.AddPlatformIamInfrastructure(controlPlaneConnectionString);
 builder.Services.AddTenantIamInfrastructure(controlPlaneConnectionString);
 builder.Services.AddAcademyIamInfrastructure(); // requires scoped IAcademyConnectionStringProvider & IAcademyBranchValidator
 
-// 3. Three Isolated JWT Bearer Schemes & Authorization Policies
+// 4. Three Isolated JWT Bearer Schemes, Authorization Policies & Rate Limiting
 builder.Services.AddIamAuthentication(options =>
-{
-    builder.Configuration.GetSection(IamJwtOptions.SectionName).Bind(options);
-});
+    builder.Configuration.GetSection(IamJwtOptions.SectionName).Bind(options));
 
-// 4. Map HTTP Endpoints
+// 5. HTTP Pipeline & Endpoints (+ Scalar at /scalar/v1 in Development)
+app.UseBuildingBlocksPresentation();
+app.UseSerilogRequestLogging();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapIamEndpoints();
 ```
+
+For the exact generated PostgreSQL tables, Mermaid ER diagrams, physical FKs vs. DDD Aggregate-by-ID relations, and indexes, see [08-data/iam-implemented-database-schema.md](../../../08-data/iam-implemented-database-schema.md).  
+For the full 116-use-case Application catalog and prioritized backlog, see [04-application/iam-application-workflows.md](../../../04-application/iam-application-workflows.md).
 
 ---
 
@@ -157,14 +171,14 @@ app.MapIamEndpoints();
 
 ## 7. Verification & Test Suite Coverage
 
-Total verified automated tests across the solution at **v1.1**: **153 passed, 0 failed**.
+Total verified automated tests across the solution at **v1.3**: **161 passed, 0 failed**.
 
 | Test Project | Count | Coverage |
 |---|---|---|
-| `Cohesio.BuildingBlocks.Domain.Tests` | 6 | Entity equality, audit metadata, domain events |
+| `Cohesio.BuildingBlocks.Domain.Tests` | 8 | Entity equality/hashing, `ValueObject`, audit metadata, domain events |
 | `Cohesio.BuildingBlocks.Application.Tests` | 90 | Results, pagination, pipeline validation & behaviors |
-| `Cohesio.BuildingBlocks.Infrastructure.Tests` | 4 | Auditing interceptor, domain event dispatch, `CurrentActor` |
-| `Cohesio.BuildingBlocks.Presentation.Tests` | 1 | `ResultHttpMapper` RFC 7807 mapping |
+| `Cohesio.BuildingBlocks.Infrastructure.Tests` | 8 | Auditing interceptor (incl. public/system flow), domain event dispatch, `CurrentActor`, `RedisCacheService`, `IdempotencyStore` |
+| `Cohesio.BuildingBlocks.Presentation.Tests` | 3 | `ResultHttpMapper`, `GlobalExceptionHandler`, `CorrelationIdMiddleware` |
 | `Cohesio.BuildingBlocks.Architecture.Tests` | 1 | BuildingBlocks layer rules |
 | `Cohesio.IAM.Domain.Tests` | 22 | Platform, Tenant, Academy lifecycles, Branch scopes, lockout vs suspension |
 | `Cohesio.IAM.Application.Tests` | 7 | Authorization evaluators, Branch isolation, delegations, auth command secret redaction |

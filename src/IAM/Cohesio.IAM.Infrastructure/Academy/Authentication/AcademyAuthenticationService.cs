@@ -33,6 +33,7 @@ public sealed class AcademyAuthenticationService(
     IAcademyMembershipRepository membershipRepository,
     IAcademyIamUnitOfWork unitOfWork,
     IJwtTokenService jwtTokenService,
+    ITokenRevocationStore tokenRevocationStore,
     IAuthNotificationDispatcher notificationDispatcher,
     IClock clock) : IAcademyAuthenticationService
 {
@@ -386,7 +387,7 @@ public sealed class AcademyAuthenticationService(
         {
             if (existingSession.ReplacedBySessionId is not null)
             {
-                await RevokeTokenFamilyAsync(existingSession.TokenFamilyId, nowUtc, cancellationToken);
+                await RevokeTokenFamilyAsync(existingSession.TokenFamilyId, academyId, existingSession.AcademyAccountId, nowUtc, cancellationToken);
                 return Result.Failure<AuthTokenPairDto>(IamAuthErrors.RefreshTokenReplayDetected());
             }
 
@@ -450,6 +451,7 @@ public sealed class AcademyAuthenticationService(
         {
             session.RevokedAtUtc = nowUtc;
             await dbContext.SaveChangesAsync(cancellationToken);
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Academy, session.Id, AccessTokenTtl(), cancellationToken);
         }
 
         return Result.Success();
@@ -743,9 +745,69 @@ public sealed class AcademyAuthenticationService(
         {
             session.RevokedAtUtc = clock.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Academy, session.Id, AccessTokenTtl(), cancellationToken);
         }
 
         return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<Guid>> ProvisionAccountAsync(
+        Guid academyId,
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference actor,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
+            return Result.Failure<Guid>(AcademyIamErrors.DomainRuleViolation($"An Academy account with email '{normalizedEmail}' already exists."));
+
+        var identityUser = new AcademyIdentityUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            DisplayName = displayName.Trim(),
+            EmailConfirmed = activateImmediately
+        };
+
+        var createResult = await userManager.CreateAsync(identityUser, initialPassword);
+        if (!createResult.Succeeded)
+            return Result.Failure<Guid>(MapIdentityPasswordError(createResult, AcademyIamErrors.DomainRuleViolation("Failed to provision Academy identity user."))!);
+
+        var nowUtc = clock.UtcNow;
+        var accountId = AcademyAccountId.New();
+        var account = AcademyAccount.Create(
+            accountId,
+            academyId,
+            new AcademyIdentityUserId(identityUser.Id),
+            normalizedEmail,
+            normalizedEmail,
+            nowUtc,
+            actor);
+
+        if (activateImmediately)
+        {
+            account.ConfirmEmail(nowUtc, actor);
+            account.Activate(nowUtc, actor);
+        }
+
+        var membership = AcademyMembership.Create(
+            AcademyMembershipId.New(),
+            academyId,
+            accountId,
+            nowUtc,
+            actor,
+            activateImmediately: activateImmediately);
+
+        await accountRepository.AddAsync(account, cancellationToken);
+        await membershipRepository.AddAsync(membership, cancellationToken);
+        await unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(account.Id.Value);
     }
 
     private async Task<Result<AcademyAccount>> ValidateAcademyEligibilityAsync(
@@ -815,6 +877,8 @@ public sealed class AcademyAuthenticationService(
         var contextOptions = jwtTokenService.GetContextOptions(IdentityContext.Academy);
         var rawRefreshToken = jwtTokenService.GenerateOpaqueToken(48);
         var refreshExpiresAtUtc = nowUtc.AddDays(contextOptions.RefreshTokenLifetimeDays);
+
+        await EnforceConcurrentSessionLimitAsync(academyId, accountId, contextOptions.MaxConcurrentSessions, nowUtc, cancellationToken);
 
         var session = new AcademyAuthSession
         {
@@ -901,7 +965,7 @@ public sealed class AcademyAuthenticationService(
             newSession.Id);
     }
 
-    private async Task RevokeTokenFamilyAsync(Guid tokenFamilyId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    private async Task RevokeTokenFamilyAsync(Guid tokenFamilyId, Guid academyId, Guid accountId, DateTimeOffset nowUtc, CancellationToken cancellationToken)
     {
         var familySessions = await dbContext.AuthSessions
             .Where(x => x.TokenFamilyId == tokenFamilyId && x.RevokedAtUtc == null)
@@ -912,6 +976,22 @@ public sealed class AcademyAuthenticationService(
 
         if (familySessions.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        var ttl = AccessTokenTtl();
+        foreach (var session in familySessions)
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Academy, session.Id, ttl, cancellationToken);
+
+        var account = await accountRepository.GetByIdAsync(new AcademyAccountId(accountId), cancellationToken);
+        if (account is not null)
+        {
+            var user = await userManager.FindByIdAsync(account.IdentityUserId.Value.ToString("D"));
+            if (!string.IsNullOrWhiteSpace(user?.Email))
+            {
+                await notificationDispatcher.DispatchAsync(
+                    new AuthNotificationMessage(IdentityContext.Academy, AuthNotificationType.SecurityAlert, user.Email, Token: null, ExpiresAtUtc: null, ContextId: academyId),
+                    cancellationToken);
+            }
+        }
     }
 
     private async Task RevokeAllAccountSessionsAsync(
@@ -929,7 +1009,34 @@ public sealed class AcademyAuthenticationService(
 
         if (activeSessions.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        await tokenRevocationStore.RevokeAllForActorAsync(IdentityContext.Academy, accountId, nowUtc, AccessTokenTtl(), cancellationToken);
     }
+
+    private async Task EnforceConcurrentSessionLimitAsync(Guid academyId, Guid accountId, int maxConcurrentSessions, DateTimeOffset nowUtc, CancellationToken cancellationToken)
+    {
+        if (maxConcurrentSessions <= 0)
+            return;
+
+        var activeSessions = await dbContext.AuthSessions
+            .Where(x => x.AcademyId == academyId && x.AcademyAccountId == accountId && x.RevokedAtUtc == null && x.ExpiresAtUtc > nowUtc)
+            .OrderBy(x => x.IssuedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        var excessCount = activeSessions.Count - maxConcurrentSessions + 1;
+        if (excessCount <= 0)
+            return;
+
+        var ttl = AccessTokenTtl();
+        foreach (var oldest in activeSessions.Take(excessCount))
+        {
+            oldest.RevokedAtUtc = nowUtc;
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Academy, oldest.Id, ttl, cancellationToken);
+        }
+    }
+
+    private TimeSpan AccessTokenTtl() =>
+        TimeSpan.FromMinutes(jwtTokenService.GetContextOptions(IdentityContext.Academy).AccessTokenLifetimeMinutes);
 
     private static string NormalizeCode(string code) =>
         code.Replace(" ", string.Empty, StringComparison.Ordinal)

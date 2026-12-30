@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Results;
+using Cohesio.BuildingBlocks.Domain.Identifiers;
 using Cohesio.IAM.Application.Authentication;
 
 namespace Cohesio.IAM.Application.Tenant.Authentication;
@@ -147,5 +148,17 @@ public interface ITenantAuthenticationService
     Task<Result> RevokeSessionAsync(
         Guid accountId,
         Guid sessionId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Atomically provisions a new <c>TenantIdentityUser</c>, <c>TenantAccount</c>, and optional initial <c>TenantMembership</c>.
+    /// </summary>
+    Task<Result<Guid>> ProvisionAccountAsync(
+        string email,
+        string displayName,
+        string initialPassword,
+        Guid? initialTenantId,
+        bool activateImmediately,
+        ActorReference actor,
         CancellationToken cancellationToken = default);
 }

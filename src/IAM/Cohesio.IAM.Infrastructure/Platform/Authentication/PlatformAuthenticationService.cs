@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Results;
 using Cohesio.BuildingBlocks.Domain.Enums;
+using Cohesio.BuildingBlocks.Domain.Identifiers;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Platform.Abstractions;
 using Cohesio.IAM.Application.Platform.Authentication;
@@ -31,6 +32,7 @@ public sealed class PlatformAuthenticationService(
     IPlatformRoleAssignmentRepository roleAssignmentRepository,
     IPlatformRoleRepository roleRepository,
     IJwtTokenService jwtTokenService,
+    ITokenRevocationStore tokenRevocationStore,
     IAuthNotificationDispatcher notificationDispatcher,
     IClock clock) : IPlatformAuthenticationService
 {
@@ -214,7 +216,7 @@ public sealed class PlatformAuthenticationService(
         {
             if (existingSession.ReplacedBySessionId is not null)
             {
-                await RevokeTokenFamilyAsync(existingSession.TokenFamilyId, nowUtc, cancellationToken);
+                await RevokeTokenFamilyAsync(existingSession.TokenFamilyId, existingSession.PlatformOperatorId, nowUtc, cancellationToken);
                 return Result.Failure<AuthTokenPairDto>(IamAuthErrors.RefreshTokenReplayDetected());
             }
 
@@ -278,6 +280,7 @@ public sealed class PlatformAuthenticationService(
         {
             session.RevokedAtUtc = nowUtc;
             await dbContext.SaveChangesAsync(cancellationToken);
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Platform, session.Id, AccessTokenTtl(), cancellationToken);
         }
 
         return Result.Success();
@@ -604,9 +607,53 @@ public sealed class PlatformAuthenticationService(
         {
             session.RevokedAtUtc = clock.UtcNow;
             await dbContext.SaveChangesAsync(cancellationToken);
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Platform, session.Id, AccessTokenTtl(), cancellationToken);
         }
 
         return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<Guid>> ProvisionOperatorAsync(
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference actor,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
+            return Result.Failure<Guid>(PlatformIamErrors.DomainRuleViolation($"A Platform operator with email '{normalizedEmail}' already exists."));
+
+        var identityUser = new PlatformIdentityUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = normalizedEmail,
+            Email = normalizedEmail,
+            DisplayName = displayName.Trim(),
+            EmailConfirmed = true
+        };
+
+        var createResult = await userManager.CreateAsync(identityUser, initialPassword);
+        if (!createResult.Succeeded)
+            return Result.Failure<Guid>(MapIdentityPasswordError(createResult, PlatformIamErrors.DomainRuleViolation("Failed to provision Platform identity user.")));
+
+        var nowUtc = clock.UtcNow;
+        var platformOperator = PlatformOperator.Create(
+            PlatformOperatorId.New(),
+            new PlatformIdentityUserId(identityUser.Id),
+            displayName.Trim(),
+            nowUtc,
+            actor);
+
+        if (activateImmediately)
+            platformOperator.Activate(nowUtc, actor);
+
+        await operatorRepository.AddAsync(platformOperator, cancellationToken);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(platformOperator.Id.Value);
     }
 
     private async Task<AuthTokenPairDto> CreateSessionAndTokensAsync(
@@ -622,6 +669,8 @@ public sealed class PlatformAuthenticationService(
         var contextOptions = jwtTokenService.GetContextOptions(IdentityContext.Platform);
         var rawRefreshToken = jwtTokenService.GenerateOpaqueToken(48);
         var refreshExpiresAtUtc = nowUtc.AddDays(contextOptions.RefreshTokenLifetimeDays);
+
+        await EnforceConcurrentSessionLimitAsync(operatorId, contextOptions.MaxConcurrentSessions, nowUtc, cancellationToken);
 
         var session = new PlatformAuthSession
         {
@@ -708,6 +757,7 @@ public sealed class PlatformAuthenticationService(
 
     private async Task RevokeTokenFamilyAsync(
         Guid tokenFamilyId,
+        Guid operatorId,
         DateTimeOffset nowUtc,
         CancellationToken cancellationToken)
     {
@@ -720,6 +770,22 @@ public sealed class PlatformAuthenticationService(
 
         if (familySessions.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        var ttl = AccessTokenTtl();
+        foreach (var session in familySessions)
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Platform, session.Id, ttl, cancellationToken);
+
+        var platformOperator = await operatorRepository.GetByIdAsync(new PlatformOperatorId(operatorId), cancellationToken);
+        if (platformOperator is not null)
+        {
+            var user = await userManager.FindByIdAsync(platformOperator.IdentityUserId.Value.ToString("D"));
+            if (!string.IsNullOrWhiteSpace(user?.Email))
+            {
+                await notificationDispatcher.DispatchAsync(
+                    new AuthNotificationMessage(IdentityContext.Platform, AuthNotificationType.SecurityAlert, user.Email, Token: null, ExpiresAtUtc: null, ContextId: null),
+                    cancellationToken);
+            }
+        }
     }
 
     private async Task RevokeAllOperatorSessionsAsync(
@@ -736,7 +802,38 @@ public sealed class PlatformAuthenticationService(
 
         if (activeSessions.Count > 0)
             await dbContext.SaveChangesAsync(cancellationToken);
+
+        await tokenRevocationStore.RevokeAllForActorAsync(IdentityContext.Platform, operatorId, nowUtc, AccessTokenTtl(), cancellationToken);
     }
+
+    private async Task EnforceConcurrentSessionLimitAsync(
+        Guid operatorId,
+        int maxConcurrentSessions,
+        DateTimeOffset nowUtc,
+        CancellationToken cancellationToken)
+    {
+        if (maxConcurrentSessions <= 0)
+            return;
+
+        var activeSessions = await dbContext.AuthSessions
+            .Where(x => x.PlatformOperatorId == operatorId && x.RevokedAtUtc == null && x.ExpiresAtUtc > nowUtc)
+            .OrderBy(x => x.IssuedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        var excessCount = activeSessions.Count - maxConcurrentSessions + 1;
+        if (excessCount <= 0)
+            return;
+
+        var ttl = AccessTokenTtl();
+        foreach (var oldest in activeSessions.Take(excessCount))
+        {
+            oldest.RevokedAtUtc = nowUtc;
+            await tokenRevocationStore.RevokeSessionAsync(IdentityContext.Platform, oldest.Id, ttl, cancellationToken);
+        }
+    }
+
+    private TimeSpan AccessTokenTtl() =>
+        TimeSpan.FromMinutes(jwtTokenService.GetContextOptions(IdentityContext.Platform).AccessTokenLifetimeMinutes);
 
     private static string NormalizeCode(string code) =>
         code.Replace(" ", string.Empty, StringComparison.Ordinal)

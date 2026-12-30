@@ -1,9 +1,11 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Tenant.Authentication;
+using Cohesio.IAM.Presentation.Authentication;
 using MediatR;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +21,9 @@ namespace Cohesio.IAM.Presentation.Tenant;
 /// </summary>
 public static class TenantAuthEndpoints
 {
+    private const string RefreshCookieName = "cohesio_tenant_rt";
+    private const string RefreshCookiePath = "/api/v1/tenant-iam/auth/refresh";
+
     /// <summary>Maps all public and authenticated Tenant IAM authentication endpoints.</summary>
     public static RouteGroupBuilder MapTenantAuthEndpoints(this RouteGroupBuilder tenantGroup)
     {
@@ -37,14 +42,35 @@ public static class TenantAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
         .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
         .WithName("TenantSignIn");
 
-        authGroup.MapPost("/external/sign-in", async (
-            [FromBody] SignInTenantWithExternalProviderCommand command,
+        authGroup.MapPost("/external/state", async (
+            [FromBody] CreateOAuthStateRequest request,
+            [FromServices] IExternalIdentityVerifier verifier,
+            CancellationToken cancellationToken) =>
+        {
+            var state = await verifier.CreateOAuthStateAsync(
+                IdentityContext.Tenant,
+                request.Provider,
+                contextId: null,
+                cancellationToken);
+            return TypedResults.Ok(state);
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
+        .WithName("TenantCreateOAuthState");
+
+        authGroup.MapPost("/external/google", async (
+            [FromBody] SignInTenantWithGoogleCommand command,
             HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
@@ -56,11 +82,40 @@ public static class TenantAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
         .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
-        .WithName("TenantExternalSignIn");
+        .WithName("TenantSignInWithGoogle");
+
+        authGroup.MapPost("/external/github", async (
+            [FromBody] SignInTenantWithGitHubCommand command,
+            HttpContext httpContext,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var enriched = command with
+            {
+                UserAgent = command.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
+                IpAddress = command.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            };
+
+            var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
+            return result.ToOkOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PublicAuth)
+        .WithName("TenantSignInWithGitHub");
 
         authGroup.MapPost("/mfa/verify", async (
             [FromBody] VerifyTenantMfaCommand command,
@@ -75,6 +130,11 @@ public static class TenantAuthEndpoints
             };
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -82,18 +142,24 @@ public static class TenantAuthEndpoints
         .WithName("TenantVerifyMfa");
 
         authGroup.MapPost("/refresh", async (
-            [FromBody] RefreshTenantSessionCommand command,
+            [FromBody] RefreshTenantSessionCommand? command,
             HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
-            var enriched = command with
-            {
-                UserAgent = command.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
-                IpAddress = command.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString()
-            };
+            var token = RefreshTokenCookieHelper.ResolveRefreshToken(httpContext, command?.RefreshToken, RefreshCookieName);
+            var enriched = new RefreshTenantSessionCommand(
+                token,
+                command?.RequestedTenantId,
+                command?.UserAgent ?? httpContext.Request.Headers.UserAgent.ToString(),
+                command?.IpAddress ?? httpContext.Connection.RemoteIpAddress?.ToString());
 
             var result = await sender.Send(enriched, cancellationToken);
+            if (result.IsSuccess)
+            {
+                var adjusted = RefreshTokenCookieHelper.ApplyIfCookieRequested(httpContext, result.Value, RefreshCookieName, RefreshCookiePath);
+                return TypedResults.Ok(adjusted);
+            }
             return result.ToOkOrProblem();
         })
         .AllowAnonymous()
@@ -129,10 +195,12 @@ public static class TenantAuthEndpoints
 
         protectedAuth.MapPost("/sign-out", async (
             [FromBody] SignOutTenantAccountCommand? command,
+            HttpContext httpContext,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(command ?? new SignOutTenantAccountCommand(), cancellationToken);
+            RefreshTokenCookieHelper.ClearRefreshCookie(httpContext, RefreshCookieName, RefreshCookiePath);
             return result.ToNoContentOrProblem();
         }).WithName("TenantSignOut");
 
@@ -145,13 +213,13 @@ public static class TenantAuthEndpoints
         }).WithName("TenantGetCurrentAccountAuth");
 
         protectedAuth.MapPost("/external/link", async (
-            [FromBody] LinkTenantExternalLoginCommand command,
+            [FromBody] LinkTenantVerifiedExternalProviderCommand command,
             [FromServices] ISender sender,
             CancellationToken cancellationToken) =>
         {
             var result = await sender.Send(command, cancellationToken);
             return result.ToNoContentOrProblem();
-        }).WithName("TenantLinkExternalLogin");
+        }).WithName("TenantLinkExternalProvider");
 
         protectedAuth.MapPost("/password/change", async (
             [FromBody] ChangeTenantPasswordCommand command,
