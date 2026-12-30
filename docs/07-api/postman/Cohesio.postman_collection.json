@@ -1,0 +1,3159 @@
+{
+  "info": {
+    "name": "Cohesio SaaS LMS API (Complete End-to-End & Frontend Collection)",
+    "_postman_id": "c0he5100-2026-4000-a000-000000000001",
+    "description": "# Cohesio SaaS LMS \u2014 Complete API Testing & Frontend Integration Collection\n\nReady-to-run Postman v2.1 collection covering **all 7 standalone Cohesio modules** (`IAM`, `Tenancy`, `Billing`, `People`, `Catalog`, `Offerings`, `Learning`) across both the **Control Plane** and **Academy Data Plane**.\n\n## Quick Start (2 Minutes)\n1. Start Cohesio locally: `docker compose --profile full up --build -d` (or `dotnet run --project src/API/Cohesio.Api`).\n2. Import **both** `Cohesio.postman_collection.json` and `Cohesio.Local.postman_environment.json`, then select the **Cohesio \u2014 Local Development** environment.\n3. All Day-1 seeded IDs (`tenantId`, `academyId`, `branchId`, `courseId`, `offeringId`, `cohortId`) and dev credentials are pre-filled!\n4. Run requests in folder order `00 -> 07`. Built-in Postman test scripts automatically capture JWT access tokens and newly created resource IDs into environment variables.\n\n## Important Notes for Frontend (React / TypeScript) Developers\n- **3 Isolated Auth Contexts:** Platform (`platformAccessToken`), Tenant (`tenantAccessToken`), and Academy (`academyAccessToken` / `studentAccessToken`) use separate JWT signing keys and cannot cross contexts.\n- **XSS-Safe Browser Auth:** Pass header `X-Auth-Transport: cookie` with `credentials: 'include'` from React so refresh tokens live in `HttpOnly; SameSite=Strict` cookies while access tokens stay in React memory.\n- **Email Verification & Resets Locally:** Inspect all Outbox-dispatched emails in **Mailpit** at `http://localhost:8025`.\n- **Structured Logs & Correlation:** Paste any response's `X-Correlation-Id` header into **Seq** at `http://localhost:5341`.\n- **Numeric Enums:** `BillingInterval` (`1=Monthly, 2=Yearly`), `AcademyDomainType` (`1=Subdomain, 2=Custom`), `CourseDifficultyLevel` (`0=Beginner..3=AllLevels`), `CourseVisibility` (`0=Public, 1=Private, 2=Unlisted`), `ContentBlockType` (`0=RichText..4=DownloadableAsset`), `OfferingDeliveryMode` (`0=SelfPaced, 1=LiveOnline, 2=InPerson, 3=Hybrid`), `LessonProgressStatus` (`0=NotStarted, 1=InProgress, 2=Completed`).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "00 \u2014 Health & Public Storefront (No Auth)",
+      "description": "Unauthenticated endpoints used by React public landing pages, pricing pages, and Academy storefront bootstrapping.",
+      "item": [
+        {
+          "name": "Health Check (Postgres Control Plane + Academy DB + Redis)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Verifies live connectivity to `cohesio_control_plane`, `cohesio_academy_dev`, and Redis. Returns JSON status breakdown.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Health is 200 OK', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Resolve Academy by Hostname (React Boot Step #1)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/academies/resolve?hostname={{demoHostname}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "academies",
+                "resolve"
+              ],
+              "query": [
+                {
+                  "key": "hostname",
+                  "value": "{{demoHostname}}"
+                }
+              ]
+            },
+            "description": "Called first when a React Academy storefront loads. Maps browser `window.location.hostname` (e.g., `demo.cohesio.local`) to `{ academyId, tenantId, displayName }`.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body && body.academyId) pm.environment.set('academyId', body.academyId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Public Commercial Plans (SaaS Pricing Page)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "plans"
+              ]
+            },
+            "description": "Returns all active SaaS plans with their current published `PlanVersion` pricing, billing interval, and entitlement limits (`maxAcademies`, `maxBranchesPerAcademy`, `maxUsers`).",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const plans = pm.response.json();",
+                  "if (Array.isArray(plans) && plans.length > 0 && plans[0].currentVersionId) {",
+                  "  pm.environment.set('seededPlanVersionId', plans[0].currentVersionId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Public Academy Courses (Storefront Catalog)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/academies/{{academyId}}/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "academies",
+                "{{academyId}}",
+                "courses"
+              ]
+            },
+            "description": "Returns all `Published` + `Public` courses for the resolved Academy.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Public Course Detail & Previewable Syllabus",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/academies/{{academyId}}/courses/{{demoCourseSlug}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "academies",
+                "{{academyId}}",
+                "courses",
+                "{{demoCourseSlug}}"
+              ]
+            },
+            "description": "Returns full published syllabus outline (learning outcomes, sections, lessons). Content blocks are only returned for lessons where `isPreviewable = true`. Auto-captures `seededLessonId` for progress testing!",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const detail = pm.response.json();",
+                  "if (detail && detail.sections && detail.sections.length > 0 && detail.sections[0].lessons.length > 0) {",
+                  "  pm.environment.set('seededLessonId', detail.sections[0].lessons[0].id);",
+                  "  console.log('Captured seededLessonId =', detail.sections[0].lessons[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Public Academy Offerings & Open Cohorts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/public/academies/{{academyId}}/offerings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "public",
+                "academies",
+                "{{academyId}}",
+                "offerings"
+              ]
+            },
+            "description": "Returns all `Published` offerings paired with their open `Published` cohorts so prospective learners can pick a schedule and enroll.",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "01 \u2014 Platform IAM, Plans & Tenants (Control Plane)",
+      "description": "Platform Operator workflows: sign in, manage commercial Billing Plans & PlanVersions, and onboard/suspend/reactivate customer Tenants.",
+      "item": [
+        {
+          "name": "Platform Operator Sign In",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/auth/sign-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "auth",
+                "sign-in"
+              ]
+            },
+            "description": "Authenticates a Platform Operator and automatically stores `platformAccessToken` & `platformRefreshToken` in your Postman environment. Add header `X-Auth-Transport: cookie` in browsers for `HttpOnly` refresh cookie transport.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{platformEmail}}\",\n  \"password\": \"{{platformPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data && data.tokens && data.tokens.accessToken) {",
+                  "  pm.environment.set('platformAccessToken', data.tokens.accessToken);",
+                  "  console.log('Captured platformAccessToken');",
+                  "}",
+                  "if (data && data.tokens && data.tokens.refreshToken) {",
+                  "  pm.environment.set('platformRefreshToken', data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Platform \u2014 Get Current Operator (/auth/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/auth/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Returns profile, status, MFA state, and active session info for the signed-in Platform Operator.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Platform \u2014 Refresh Session (Token Rotation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/auth/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "auth",
+                "refresh"
+              ]
+            },
+            "description": "Rotates the Platform refresh token and issues a fresh access token. Reusing an old rotated token triggers replay-attack protection and revokes the session family!",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{platformRefreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data && data.tokens && data.tokens.accessToken) {",
+                  "  pm.environment.set('platformAccessToken', data.tokens.accessToken);",
+                  "  console.log('Captured platformAccessToken');",
+                  "}",
+                  "if (data && data.tokens && data.tokens.refreshToken) {",
+                  "  pm.environment.set('platformRefreshToken', data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Platform \u2014 List Active Sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "sessions"
+              ]
+            },
+            "description": "Lists all active sessions (max 5 concurrent) for the current Platform Operator.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Platform \u2014 Create Commercial Billing Plan (+ Initial v1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/billing/plans",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "billing",
+                "plans"
+              ]
+            },
+            "description": "Creates a commercial Plan plus its initial immutable v1 `PlanVersion`. Requires `platform.subscriptions.manage`. Protected by `Idempotency-Key`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"growth-{{$timestamp}}\",\n  \"name\": \"Growth Academy Plan\",\n  \"description\": \"For scaling multi-branch academies.\",\n  \"price\": 99.0,\n  \"currency\": \"USD\",\n  \"billingInterval\": 1,\n  \"maxAcademies\": 5,\n  \"maxBranchesPerAcademy\": 10,\n  \"maxUsers\": 2000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdPlanId', id);",
+                  "  console.log('Captured createdPlanId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Platform \u2014 Publish New Immutable PlanVersion (v2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/billing/plans/{{createdPlanId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "billing",
+                "plans",
+                "{{createdPlanId}}",
+                "versions"
+              ]
+            },
+            "description": "Publishes a new immutable `PlanVersion` on an existing Plan and retires the previous `isCurrent` version without altering existing Tenant subscriptions.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planId\": \"{{createdPlanId}}\",\n  \"price\": 119.0,\n  \"currency\": \"USD\",\n  \"billingInterval\": 1,\n  \"maxAcademies\": 8,\n  \"maxBranchesPerAcademy\": 15,\n  \"maxUsers\": 3000\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdPlanVersionId', id);",
+                  "  console.log('Captured createdPlanVersionId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Platform \u2014 Create Customer Tenant",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Creates a new customer organization (`Tenant`). Requires `platform.tenants.create`. Protected by `Idempotency-Key`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Horizon Education {{$timestamp}}\",\n  \"legalName\": \"Horizon Education LLC\",\n  \"organizationType\": \"Training Institute\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdTenantId', id);",
+                  "  console.log('Captured createdTenantId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Platform \u2014 List Tenants",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/tenants",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "tenants"
+              ]
+            },
+            "description": "Lists all registered customer Tenants. Requires `platform.tenants.view`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Platform \u2014 Suspend Tenant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/tenants/{{createdTenantId}}/suspend",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "tenants",
+                "{{createdTenantId}}",
+                "suspend"
+              ]
+            },
+            "description": "Transitions an Active Tenant to Suspended. Requires `platform.tenants.suspend`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Platform \u2014 Reactivate Tenant",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/platform/v1/tenants/{{createdTenantId}}/reactivate",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "platform",
+                "v1",
+                "tenants",
+                "{{createdTenantId}}",
+                "reactivate"
+              ]
+            },
+            "description": "Transitions a Suspended Tenant back to Active. Requires `platform.tenants.reactivate`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{platformAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "02 \u2014 Tenant IAM, Billing & Academy Provisioning (Control Plane)",
+      "description": "Tenant Admin workflows: sign in bound to TenantId, manage commercial Subscription/Invoices/Payments, and provision Academies, Branches & Domains.",
+      "item": [
+        {
+          "name": "Tenant Admin Sign In",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant-iam/auth/sign-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant-iam",
+                "auth",
+                "sign-in"
+              ]
+            },
+            "description": "Authenticates the seeded Tenant Admin bound to `tenantId` (`11111111-1111-1111-1111-111111111111`) and captures `tenantAccessToken` & `tenantRefreshToken`.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{tenantEmail}}\",\n  \"password\": \"{{tenantPassword}}\",\n  \"requestedTenantId\": \"{{tenantId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data && data.tokens && data.tokens.accessToken) {",
+                  "  pm.environment.set('tenantAccessToken', data.tokens.accessToken);",
+                  "  console.log('Captured tenantAccessToken');",
+                  "}",
+                  "if (data && data.tokens && data.tokens.refreshToken) {",
+                  "  pm.environment.set('tenantRefreshToken', data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant \u2014 Get Current Account (/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant-iam/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant-iam",
+                "me"
+              ]
+            },
+            "description": "Returns the authenticated Tenant Admin account and active Tenant memberships.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tenant \u2014 Get Active Subscription & Entitlements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/billing/subscription",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "billing",
+                "subscription"
+              ]
+            },
+            "description": "Returns the Tenant's active `Subscription` along with `maxAcademies`, `maxBranchesPerAcademy`, and `maxUsers`. Requires `tenant.billing.read`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tenant \u2014 Subscribe / Upgrade PlanVersion",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/billing/subscribe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "billing",
+                "subscribe"
+              ]
+            },
+            "description": "Subscribes the Tenant to a published `PlanVersion` (or switches plans) and emits an `Unpaid` `BillingRecord`. Requires `tenant.billing.manage`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"planVersionId\": \"{{seededPlanVersionId}}\",\n  \"startAsTrial\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tenant \u2014 List Billing Invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/billing/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "billing",
+                "invoices"
+              ]
+            },
+            "description": "Lists all `BillingRecord` invoices for the Tenant. Auto-captures the first unpaid invoice ID into `createdInvoiceId`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const list = pm.response.json();",
+                  "if (Array.isArray(list) && list.length > 0) pm.environment.set('createdInvoiceId', list[0].id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant \u2014 Record Payment (Settle Invoice)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/billing/payments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "billing",
+                "payments"
+              ]
+            },
+            "description": "Records a provider-independent `Payment` settlement (Stripe, Paymob, Manual) and marks the target `BillingRecord` as `Paid`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"billingRecordId\": \"{{createdInvoiceId}}\",\n  \"provider\": \"Stripe\",\n  \"providerReference\": \"pi_demo_{{$timestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tenant \u2014 Create Academy (Enforces MaxAcademies Entitlement)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/academies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "academies"
+              ]
+            },
+            "description": "Provisions a new Academy, creates its `AcademyDatabaseRegistration`, and registers its primary subdomain. Checks `ITenantEntitlementChecker.CanCreateAcademyAsync`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tenantId\": \"{{tenantId}}\",\n  \"name\": \"Engineering Academy {{$timestamp}}\",\n  \"displayName\": \"Cohesio Engineering Academy\",\n  \"primaryHostname\": \"eng-{{$timestamp}}.cohesio.local\",\n  \"databaseIdentifier\": \"cohesio_academy_dev\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdAcademyId', id);",
+                  "  console.log('Captured createdAcademyId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant \u2014 List Academies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/academies?tenantId={{tenantId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "academies"
+              ],
+              "query": [
+                {
+                  "key": "tenantId",
+                  "value": "{{tenantId}}"
+                }
+              ]
+            },
+            "description": "Lists all Academies owned by the Tenant.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tenant \u2014 Create Branch (Enforces MaxBranchesPerAcademy)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/academies/{{academyId}}/branches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "academies",
+                "{{academyId}}",
+                "branches"
+              ]
+            },
+            "description": "Creates a physical or online delivery Branch under an Academy. Checks `ITenantEntitlementChecker.CanCreateBranchAsync`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"name\": \"Alexandria Campus\",\n  \"code\": \"ALEX-{{$timestamp}}\",\n  \"location\": \"Alexandria, Egypt\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdBranchId', id);",
+                  "  console.log('Captured createdBranchId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Tenant \u2014 List Branches for Academy",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/academies/{{academyId}}/branches",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "academies",
+                "{{academyId}}",
+                "branches"
+              ]
+            },
+            "description": "Lists all Branches inside the target Academy.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tenant \u2014 Register Custom Domain on Academy",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/tenant/academies/{{academyId}}/domains",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "tenant",
+                "academies",
+                "{{academyId}}",
+                "domains"
+              ]
+            },
+            "description": "Registers a `PlatformManagedSubdomain` (`1`, auto-verified) or `CustomDomain` (`2`, starts Pending DNS verification).",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{tenantAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"hostname\": \"portal-{{$timestamp}}.acme.edu\",\n  \"domainType\": 2,\n  \"isPrimary\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "03 \u2014 Academy IAM & People (Staff + Learner Onboarding)",
+      "description": "Academy-local authentication, student self-registration, email verification (check Mailpit at http://localhost:8025), and People profiles (`Person`, `StudentProfile`, `InstructorProfile`, 1:1 `PersonAccountAssociation`).",
+      "item": [
+        {
+          "name": "Academy Admin Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in the seeded Academy Admin (`academy.admin@cohesio.local`) and captures `academyAccessToken` & `academyRefreshToken`.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"identifier\": \"{{academyAdminEmail}}\",\n  \"password\": \"{{academyAdminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data && data.tokens && data.tokens.accessToken) {",
+                  "  pm.environment.set('academyAccessToken', data.tokens.accessToken);",
+                  "  console.log('Captured academyAccessToken');",
+                  "}",
+                  "if (data && data.tokens && data.tokens.refreshToken) {",
+                  "  pm.environment.set('academyRefreshToken', data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Student Self-Registration (Public)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/registration/students",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "registration",
+                "students"
+              ]
+            },
+            "description": "Public student registration endpoint. Queues a verification email via Outbox -> check **Mailpit** (`http://localhost:8025`) or API logs to copy the verification token into `studentEmailVerifyToken`!",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\",\n  \"displayName\": \"Omar Student\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Student Verify Email (Token from Mailpit)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/auth/email/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "auth",
+                "email",
+                "verify"
+              ]
+            },
+            "description": "Confirms the student's email using the single-use verification token sent to Mailpit (`http://localhost:8025`).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"email\": \"{{studentEmail}}\",\n  \"token\": \"{{studentEmailVerifyToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Student Login (With Cookie Transport Header Example)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Logs in the student account and captures `studentAccessToken`. Remove `X-Auth-Transport` to get `refreshToken` in JSON instead of an `HttpOnly` cookie.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"identifier\": \"{{studentEmail}}\",\n  \"password\": \"{{studentPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json();",
+                  "if (data && data.tokens && data.tokens.accessToken) {",
+                  "  pm.environment.set('studentAccessToken', data.tokens.accessToken);",
+                  "  console.log('Captured studentAccessToken');",
+                  "}",
+                  "if (data && data.tokens && data.tokens.refreshToken) {",
+                  "  pm.environment.set('studentRefreshToken', data.tokens.refreshToken);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learner Self-Service \u2014 Get My Academy Profile (/me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "me"
+              ]
+            },
+            "description": "Called by React right after login. Returns `{ hasProfile: false }` until the learner completes onboarding via `PUT /me`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Learner Self-Service \u2014 Upsert My Profile & StudentProfile (/me)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "me"
+              ]
+            },
+            "description": "Creates (on first call) or updates the learner's `Person`, 1:1 `PersonAccountAssociation`, and `StudentProfile` atomically.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"firstName\": \"Omar\",\n  \"lastName\": \"Nabil\",\n  \"email\": \"{{studentEmail}}\",\n  \"phone\": \"+201000000000\",\n  \"avatarUrl\": \"https://cdn.cohesio.local/avatars/omar.png\",\n  \"educationLevel\": \"BSc Computer Science\",\n  \"bio\": \"Building full-stack React & .NET apps.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const p = pm.response.json();",
+                  "if (p && p.id) pm.environment.set('studentPersonId', p.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff \u2014 Create Person (Instructor Candidate)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/persons",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "persons"
+              ]
+            },
+            "description": "Creates a `Person` record for staff/instructor management. Requires `people.persons.manage`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"firstName\": \"Dr. Kareem\",\n  \"lastName\": \"Mansour\",\n  \"email\": \"kareem.{{$timestamp}}@cohesio.local\",\n  \"phone\": \"+201111111111\",\n  \"avatarUrl\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdInstructorPersonId', id);",
+                  "  console.log('Captured createdInstructorPersonId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Staff \u2014 List Academy Persons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/persons",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "persons"
+              ]
+            },
+            "description": "Lists all `Person` records scoped to `academyId`. Requires `people.persons.read`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Staff \u2014 Upsert Instructor Profile (Enables Offerings Assignment)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/persons/{{createdInstructorPersonId}}/instructor-profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "persons",
+                "{{createdInstructorPersonId}}",
+                "instructor-profile"
+              ]
+            },
+            "description": "Attaches an active `InstructorProfile` to `createdInstructorPersonId` so `IPeopleInstructorChecker` approves them for Offerings assignment. Requires `people.profiles.manage`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"personId\": \"{{createdInstructorPersonId}}\",\n  \"headline\": \"Staff Distributed Systems Engineer\",\n  \"biography\": \"12 years architecting modular monoliths and React SPAs.\",\n  \"qualifications\": \"MSc Software Engineering\",\n  \"areasOfExpertise\": \".NET 10, PostgreSQL, React, TypeScript\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Staff \u2014 Upsert Student Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/persons/{{createdInstructorPersonId}}/student-profile",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "persons",
+                "{{createdInstructorPersonId}}",
+                "student-profile"
+              ]
+            },
+            "description": "Creates or updates a `StudentProfile` on a `Person` (one human can hold both Student and Instructor profiles). Requires `people.profiles.manage`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"personId\": \"{{createdInstructorPersonId}}\",\n  \"educationLevel\": \"Postgraduate\",\n  \"bio\": \"Lifelong learner.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Staff \u2014 Link Person 1:1 to Academy IAM Account",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/people/academies/{{academyId}}/persons/{{createdInstructorPersonId}}/link-account",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "people",
+                "academies",
+                "{{academyId}}",
+                "persons",
+                "{{createdInstructorPersonId}}",
+                "link-account"
+              ]
+            },
+            "description": "Creates a strict 1:1 `PersonAccountAssociation` linking a `Person` to an `AcademyAccountId`. Rejects duplicates with `409 Conflict`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"personId\": \"{{createdInstructorPersonId}}\",\n  \"academyAccountId\": \"00000000-0000-0000-0000-000000000099\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "04 \u2014 Academy Catalog & Curriculum Authoring",
+      "description": "Course taxonomy, Draft Course + v1 creation, syllabus authoring (outcomes/sections/lessons/blocks), immutable publishing, and v2 draft evolution.",
+      "item": [
+        {
+          "name": "Create Course Category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "categories"
+              ]
+            },
+            "description": "Creates a hierarchical `CourseCategory`. Requires `catalog.categories.manage`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"name\": \"Cloud Architecture\",\n  \"slug\": \"cloud-arch-{{$timestamp}}\",\n  \"description\": \"Modular monoliths, PostgreSQL, and Docker.\",\n  \"parentCategoryId\": null,\n  \"sortOrder\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdCategoryId', id);",
+                  "  console.log('Captured createdCategoryId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Course Categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "categories"
+              ]
+            },
+            "description": "Lists active course categories ordered by `sortOrder`. Requires `catalog.courses.read`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Course (+ Auto-Creates Draft v1)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses"
+              ]
+            },
+            "description": "Creates a Draft `Course` and its initial Draft v1 `CourseVersion`. Requires `catalog.courses.manage`. Protected by `Idempotency-Key`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"title\": \"Clean Architecture in .NET 10\",\n  \"slug\": \"clean-arch-net10-{{$timestamp}}\",\n  \"summary\": \"Build production SaaS backends with DDD, CQRS & PostgreSQL.\",\n  \"description\": \"Hands-on masterclass covering isolated DbContexts, Outbox, and React integration.\",\n  \"thumbnailUrl\": \"https://cdn.cohesio.local/courses/clean-arch.png\",\n  \"categoryId\": \"{{createdCategoryId}}\",\n  \"difficultyLevel\": 1,\n  \"languageCode\": \"en\",\n  \"visibility\": 0\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdCourseId', id);",
+                  "  console.log('Captured createdCourseId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List All Academy Courses (Staff)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses"
+              ]
+            },
+            "description": "Lists Draft, Published, and Archived courses for staff management. Requires `catalog.courses.read`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Course Detail & Versions (Captures Draft v1 ID)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses/{{createdCourseId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses",
+                "{{createdCourseId}}"
+              ]
+            },
+            "description": "Returns course metadata + descending version history. Automatically stores the latest version ID into `createdCourseVersionId`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const detail = pm.response.json();",
+                  "if (detail && detail.versions && detail.versions.length > 0) {",
+                  "  pm.environment.set('createdCourseVersionId', detail.versions[0].id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Update Draft Curriculum (Sections, Lessons & ContentBlocks)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses/{{createdCourseId}}/versions/{{createdCourseVersionId}}/curriculum",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses",
+                "{{createdCourseId}}",
+                "versions",
+                "{{createdCourseVersionId}}",
+                "curriculum"
+              ]
+            },
+            "description": "Replaces outcomes, sections, lessons, and content blocks on a `Draft` version. Returns `409 Conflict` if called on an already `Published` version!",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"courseId\": \"{{createdCourseId}}\",\n  \"versionId\": \"{{createdCourseVersionId}}\",\n  \"learningOutcomes\": [\n    \"Design strict 4-layer Clean Architecture modules\",\n    \"Enforce cross-module boundaries with read-only contracts\"\n  ],\n  \"sections\": [\n    {\n      \"title\": \"Module 1 \\u2014 Boundaries & CQRS\",\n      \"summary\": \"Decoupling Presentation from Infrastructure.\",\n      \"lessons\": [\n        {\n          \"title\": \"Lesson 1.1 \\u2014 Thin Minimal APIs with ISender\",\n          \"summary\": \"Why Presentation never touches DbContext.\",\n          \"estimatedDurationMinutes\": 18,\n          \"isPreviewable\": true,\n          \"blocks\": [\n            {\n              \"blockType\": 0,\n              \"title\": \"Core Principle\",\n              \"textContent\": \"Always dispatch commands and queries through MediatR ISender.\",\n              \"mediaUrl\": null\n            }\n          ]\n        },\n        {\n          \"title\": \"Lesson 1.2 \\u2014 Transactional Outbox & Idempotency\",\n          \"summary\": \"Reliable delivery and retry-safe writes.\",\n          \"estimatedDurationMinutes\": 25,\n          \"isPreviewable\": false,\n          \"blocks\": [\n            {\n              \"blockType\": 1,\n              \"title\": \"Walkthrough Video\",\n              \"textContent\": null,\n              \"mediaUrl\": \"https://cdn.cohesio.local/videos/outbox.mp4\"\n            }\n          ]\n        }\n      ]\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish CourseVersion (Seals Immutable & Promotes Course)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses/{{createdCourseId}}/versions/{{createdCourseVersionId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses",
+                "{{createdCourseId}}",
+                "versions",
+                "{{createdCourseVersionId}}",
+                "publish"
+              ]
+            },
+            "description": "Validates >= 1 section & >= 1 lesson, seals the `CourseVersion` as immutable `Published`, and sets `Course.ActivePublishedVersionId`. Requires `catalog.courses.publish`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Allocate Next Draft CourseVersion (v2)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses/{{createdCourseId}}/versions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses",
+                "{{createdCourseId}}",
+                "versions"
+              ]
+            },
+            "description": "Creates Draft v2 so staff can revise curriculum safely while live cohorts stay pinned to Published v1.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"courseId\": \"{{createdCourseId}}\",\n  \"changeSummary\": \"Adding React 19 integration bonus section\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Archive Course",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/catalog/academies/{{academyId}}/courses/{{createdCourseId}}/archive",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "catalog",
+                "academies",
+                "{{academyId}}",
+                "courses",
+                "{{createdCourseId}}",
+                "archive"
+              ]
+            },
+            "description": "Archives the course so no new offerings are created while preserving published history.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "05 \u2014 Academy Course Offerings, Cohorts & Sessions",
+      "description": "Branch availability governance, creating Offerings pinned to a Published `CourseVersionId`, instructor assignment, Cohort publishing, and live session scheduling.",
+      "item": [
+        {
+          "name": "Request Branch Course Availability",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/branch-availabilities",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "branch-availabilities"
+              ]
+            },
+            "description": "Requests (or auto-approves) permission for `branchId` to offer `createdCourseId`. Validates Branch ownership via `IAcademyBranchValidator`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"courseId\": \"{{createdCourseId}}\",\n  \"notes\": \"Main campus spring delivery\",\n  \"autoApprove\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdAvailabilityId', id);",
+                  "  console.log('Captured createdAvailabilityId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Approve Branch Course Availability",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/branch-availabilities/{{createdAvailabilityId}}/approve",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "branch-availabilities",
+                "{{createdAvailabilityId}}",
+                "approve"
+              ]
+            },
+            "description": "Approves the pending `BranchCourseAvailability`. Requires `offerings.availability.approve`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"availabilityId\": \"{{createdAvailabilityId}}\",\n  \"notes\": \"Approved by Academic Dean\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Course Offering (Pinned to Published CourseVersion)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/offerings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "offerings"
+              ]
+            },
+            "description": "Creates a Draft `CourseOffering`. Enforces 3 cross-module gates: valid Branch, Approved Branch availability, and Published `CourseVersionId`. Protected by `Idempotency-Key`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"branchId\": \"{{branchId}}\",\n  \"courseId\": \"{{createdCourseId}}\",\n  \"courseVersionId\": \"{{createdCourseVersionId}}\",\n  \"title\": \"Clean Architecture \\u2014 Spring 2027\",\n  \"deliveryMode\": 3,\n  \"priceAmount\": 149.0,\n  \"currency\": \"USD\",\n  \"capacityLimit\": 40\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdOfferingId', id);",
+                  "  console.log('Captured createdOfferingId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Course Offerings (Optional Branch Filter)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/offerings?branchId={{branchId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "offerings"
+              ],
+              "query": [
+                {
+                  "key": "branchId",
+                  "value": "{{branchId}}"
+                }
+              ]
+            },
+            "description": "Lists all offerings in the Academy (optionally filtered by `branchId`). Requires `offerings.offerings.read`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Publish Course Offering",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/offerings/{{createdOfferingId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "offerings",
+                "{{createdOfferingId}}",
+                "publish"
+              ]
+            },
+            "description": "Publishes the Draft `CourseOffering`. Requires `offerings.offerings.publish`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Assign Verified Instructor to Offering",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/offerings/{{createdOfferingId}}/instructors",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "offerings",
+                "{{createdOfferingId}}",
+                "instructors"
+              ]
+            },
+            "description": "Assigns `createdInstructorPersonId` to the offering after verifying an active `InstructorProfile` via `IPeopleInstructorChecker`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"offeringId\": \"{{createdOfferingId}}\",\n  \"instructorPersonId\": \"{{createdInstructorPersonId}}\",\n  \"roleLabel\": \"Lead Instructor\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Create Cohort Under Offering",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/offerings/{{createdOfferingId}}/cohorts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "offerings",
+                "{{createdOfferingId}}",
+                "cohorts"
+              ]
+            },
+            "description": "Creates a Draft enrollable `Cohort` under the offering. Protected by `Idempotency-Key`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"offeringId\": \"{{createdOfferingId}}\",\n  \"name\": \"Spring Evening Cohort\",\n  \"startsAtUtc\": \"2027-02-01T17:00:00Z\",\n  \"endsAtUtc\": \"2027-04-01T19:00:00Z\",\n  \"capacityLimit\": 25,\n  \"timeZone\": \"Africa/Cairo\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdCohortId', id);",
+                  "  console.log('Captured createdCohortId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Publish Cohort (Opens Learner Enrollment)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/cohorts/{{createdCohortId}}/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "cohorts",
+                "{{createdCohortId}}",
+                "publish"
+              ]
+            },
+            "description": "Opens the Cohort for enrollment (`IOfferingCohortReader` now reports `isOpenForEnrollment = true`). Requires `offerings.offerings.publish`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Schedule Live / In-Person Cohort Session",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/offerings/academies/{{academyId}}/cohorts/{{createdCohortId}}/sessions",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "offerings",
+                "academies",
+                "{{academyId}}",
+                "cohorts",
+                "{{createdCohortId}}",
+                "sessions"
+              ]
+            },
+            "description": "Schedules an individual live or classroom session inside the Cohort.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"cohortId\": \"{{createdCohortId}}\",\n  \"title\": \"Week 1 Live Architecture Q&A\",\n  \"startsAtUtc\": \"2027-02-03T18:00:00Z\",\n  \"endsAtUtc\": \"2027-02-03T19:30:00Z\",\n  \"meetingUrl\": \"https://meet.cohesio.local/week1-qa\",\n  \"locationLabel\": \"Online\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "06 \u2014 Academy Learning & Enrollment (Learner Portal + Roster)",
+      "description": "Learner self-service enrollment into an open Cohort (pre-pointed to Day-1 seeded `cohortId`), lesson progress tracking with automatic 100% completion, withdrawal, and staff Cohort roster.",
+      "item": [
+        {
+          "name": "Learner \u2014 Enroll in Open Cohort (Seeded Cohort A)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}",
+                "type": "text",
+                "description": "Retry-safe idempotency key (UUIDv4). Reusing the same key with the same payload replays the cached 2xx response; reusing with a different payload returns 409 Conflict."
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/learning/academies/{{academyId}}/enrollments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "learning",
+                "academies",
+                "{{academyId}}",
+                "enrollments"
+              ]
+            },
+            "description": "Enrolls the authenticated learner into `cohortId` (`66666666-6666-6666-6666-666666666666` by default). Verifies openness, prevents duplicates, enforces `CapacityLimit`, and pins the Cohort's `CourseVersionId`. Protected by `Idempotency-Key`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"cohortId\": \"{{cohortId}}\",\n  \"personId\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                  "const id = pm.response.json();",
+                  "if (typeof id === 'string' && id.length > 0) {",
+                  "  pm.environment.set('createdEnrollmentId', id);",
+                  "  console.log('Captured createdEnrollmentId =', id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learner \u2014 List My Enrollments (Dashboard)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/learning/academies/{{academyId}}/my-enrollments",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "learning",
+                "academies",
+                "{{academyId}}",
+                "my-enrollments"
+              ]
+            },
+            "description": "Returns all enrollments owned by the authenticated learner along with `status` and `progressPercentage`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Learner \u2014 Get Detailed Enrollment Lesson Progress",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/learning/academies/{{academyId}}/enrollments/{{createdEnrollmentId}}/progress",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "learning",
+                "academies",
+                "{{academyId}}",
+                "enrollments",
+                "{{createdEnrollmentId}}",
+                "progress"
+              ]
+            },
+            "description": "Returns `totalLessons`, `completedLessons`, and ordered per-lesson completion states for the enrollment's pinned `CourseVersionId`. Auto-captures the first lesson ID into `seededLessonId`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200 OK', () => pm.response.to.have.status(200));",
+                  "const prog = pm.response.json();",
+                  "if (prog && prog.lessons && prog.lessons.length > 0) {",
+                  "  pm.environment.set('seededLessonId', prog.lessons[0].lessonId);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Learner \u2014 Update Lesson Progress (Completed)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/learning/academies/{{academyId}}/enrollments/{{createdEnrollmentId}}/lessons/{{seededLessonId}}/progress",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "learning",
+                "academies",
+                "{{academyId}}",
+                "enrollments",
+                "{{createdEnrollmentId}}",
+                "lessons",
+                "{{seededLessonId}}",
+                "progress"
+              ]
+            },
+            "description": "Updates progress for a lesson (`0=NotStarted`, `1=InProgress`, `2=Completed`). Validates lesson membership against the pinned `CourseVersionId`, recomputes `progressPercentage`, and auto-completes the enrollment at `100%`!",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"enrollmentId\": \"{{createdEnrollmentId}}\",\n  \"lessonId\": \"{{seededLessonId}}\",\n  \"status\": 2,\n  \"lastPositionSeconds\": 900\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Staff \u2014 Get Cohort Enrollment Roster",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/learning/academies/{{academyId}}/cohorts/{{cohortId}}/roster",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "learning",
+                "academies",
+                "{{academyId}}",
+                "cohorts",
+                "{{cohortId}}",
+                "roster"
+              ]
+            },
+            "description": "Lists all learner enrollments inside a Cohort for staff/instructors. Requires `learning.enrollments.read`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{academyAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Learner \u2014 Withdraw Enrollment (Releases Cohort Seat)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/learning/academies/{{academyId}}/enrollments/{{createdEnrollmentId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "learning",
+                "academies",
+                "{{academyId}}",
+                "enrollments",
+                "{{createdEnrollmentId}}",
+                "withdraw"
+              ]
+            },
+            "description": "Marks the learner's enrollment as `Withdrawn`, releasing their seat in the Cohort and blocking further progress updates.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "07 \u2014 Security: MFA, External OAuth & Instant Logout",
+      "description": "Demonstrates TOTP MFA enrollment, Pass 2 OAuth CSRF state generation (Google/GitHub), and instant Redis access-token revocation on logout.",
+      "item": [
+        {
+          "name": "Academy \u2014 Create OAuth CSRF State (Google / GitHub)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/auth/external/state",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "auth",
+                "external",
+                "state"
+              ]
+            },
+            "description": "Generates a single-use Redis-backed CSRF `state` token before redirecting a React user to Google or GitHub OAuth.",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"provider\": \"Google\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Academy \u2014 Begin TOTP MFA Enrollment",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/auth/mfa/enrollment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "auth",
+                "mfa",
+                "enrollment"
+              ]
+            },
+            "description": "Generates a TOTP authenticator secret & `otpauth://` URI for QR code display in React.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Academy \u2014 Logout (Instant Redis Access-Token Revocation)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/academy/iam/academies/{{academyId}}/auth/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "academy",
+                "iam",
+                "academies",
+                "{{academyId}}",
+                "auth",
+                "logout"
+              ]
+            },
+            "description": "Revokes the current session in PostgreSQL + Redis (`ITokenRevocationStore`) and clears the `cohesio_academy_rt` cookie. Any immediate retry with the old `studentAccessToken` returns `401 Unauthorized`.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{studentAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"academyId\": \"{{academyId}}\",\n  \"revokeAllSessions\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

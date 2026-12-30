@@ -5,21 +5,39 @@ using Cohesio.Api.Development;
 using Cohesio.Api.Health;
 using Cohesio.Api.OpenApi;
 using Cohesio.Api.Providers;
+using Cohesio.Billing.Application;
+using Cohesio.Billing.Infrastructure;
+using Cohesio.Billing.Presentation;
 using Cohesio.BuildingBlocks.Application;
+using Cohesio.BuildingBlocks.Application.Abstractions.Modules;
 using Cohesio.BuildingBlocks.Application.Abstractions.Outbox;
+using Cohesio.BuildingBlocks.Application.Abstractions.Tenancy;
 using Cohesio.BuildingBlocks.Application.Behaviors;
 using Cohesio.BuildingBlocks.Infrastructure;
 using Cohesio.BuildingBlocks.Infrastructure.Caching;
 using Cohesio.BuildingBlocks.Infrastructure.Email;
 using Cohesio.BuildingBlocks.Presentation;
+using Cohesio.Catalog.Application;
+using Cohesio.Catalog.Infrastructure;
+using Cohesio.Catalog.Presentation;
 using Cohesio.IAM.Application;
-using Cohesio.IAM.Application.Academy.Abstractions;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Infrastructure;
 using Cohesio.IAM.Infrastructure.Academy.Persistence;
 using Cohesio.IAM.Infrastructure.Authentication;
 using Cohesio.IAM.Presentation;
-using MediatR;
+using Cohesio.Learning.Application;
+using Cohesio.Learning.Infrastructure;
+using Cohesio.Learning.Presentation;
+using Cohesio.Offerings.Application;
+using Cohesio.Offerings.Infrastructure;
+using Cohesio.Offerings.Presentation;
+using Cohesio.People.Application;
+using Cohesio.People.Infrastructure;
+using Cohesio.People.Presentation;
+using Cohesio.Tenancy.Application;
+using Cohesio.Tenancy.Infrastructure;
+using Cohesio.Tenancy.Presentation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
@@ -50,10 +68,17 @@ var redisConnectionString = builder.Configuration.GetConnectionString("Redis")
 
 var redisInstanceName = builder.Configuration["Cohesio:Redis:InstanceName"] ?? "Cohesio:";
 
-// 1. BuildingBlocks Application, Infrastructure, distributed Redis cache, and shared HTTP presentation
+// 1. BuildingBlocks Application (MediatR pipeline behaviors + validators across all 7 standalone modules),
+//    Infrastructure, distributed Redis cache, SMTP email, and shared HTTP presentation
 builder.Services.AddBuildingBlocksApplication(
     options => builder.Configuration.GetSection($"Cohesio:{PerformanceOptions.SectionName}").Bind(options),
-    typeof(Cohesio.IAM.Application.DependencyInjection).Assembly);
+    typeof(Cohesio.IAM.Application.DependencyInjection).Assembly,
+    typeof(Cohesio.Tenancy.Application.DependencyInjection).Assembly,
+    typeof(Cohesio.Billing.Application.DependencyInjection).Assembly,
+    typeof(Cohesio.People.Application.DependencyInjection).Assembly,
+    typeof(Cohesio.Catalog.Application.DependencyInjection).Assembly,
+    typeof(Cohesio.Offerings.Application.DependencyInjection).Assembly,
+    typeof(Cohesio.Learning.Application.DependencyInjection).Assembly);
 builder.Services.ConfigureBuildingBlockInfrastructure();
 builder.Services.AddBuildingBlocksPresentation();
 builder.Services.AddRedisCache(redisConnectionString, redisInstanceName);
@@ -62,14 +87,63 @@ builder.Services.Configure<OutboxDispatchOptions>(
 builder.Services.AddSmtpEmailSender(options =>
     builder.Configuration.GetSection(SmtpEmailOptions.SectionName).Bind(options));
 
-// 3. IAM module composition (Application, isolated Platform/Tenant/Academy Infrastructure & Auth)
-builder.Services.AddScoped<IAcademyConnectionStringProvider, ConfigurationAcademyConnectionStringProvider>();
-builder.Services.AddScoped<IAcademyBranchValidator, HostAcademyBranchValidator>();
+// 2. Shared Academy database resolver (per-request Data Plane routing)
+builder.Services.AddScoped<ConfigurationAcademyConnectionStringProvider>();
+builder.Services.AddScoped<IAcademyConnectionStringProvider>(sp => sp.GetRequiredService<ConfigurationAcademyConnectionStringProvider>());
+builder.Services.AddScoped<IAcademyDatabaseResolver>(sp => sp.GetRequiredService<ConfigurationAcademyConnectionStringProvider>());
 
+// 3. Standalone Clean Architecture Modules (Application + Infrastructure)
+// IAM (Platform, Tenant, Academy)
 builder.Services.AddIamApplication();
 builder.Services.AddPlatformIamInfrastructure(controlPlaneConnectionString);
 builder.Services.AddTenantIamInfrastructure(controlPlaneConnectionString);
 builder.Services.AddAcademyIamInfrastructure();
+
+// Control Plane Business Modules (Tenancy also registers the authoritative IAcademyBranchValidator)
+builder.Services.AddTenancyApplication();
+builder.Services.AddTenancyInfrastructure(controlPlaneConnectionString);
+
+builder.Services.AddBillingApplication();
+builder.Services.AddBillingInfrastructure(controlPlaneConnectionString);
+builder.Services.AddScoped<ITenantUsageProvider, TenantUsageProvider>();
+
+// Academy Data Plane LMS Modules
+builder.Services.AddPeopleApplication();
+builder.Services.AddPeopleInfrastructure();
+
+builder.Services.AddCatalogApplication();
+builder.Services.AddCatalogInfrastructure();
+
+builder.Services.AddOfferingsApplication();
+builder.Services.AddOfferingsInfrastructure();
+
+builder.Services.AddLearningApplication();
+builder.Services.AddLearningInfrastructure();
+
+// 4. CORS for React / SPA frontends (supports HttpOnly refresh cookies via AllowCredentials)
+var allowedOrigins = builder.Configuration.GetSection("Cohesio:Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("CohesioFrontend", policy =>
+    {
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials()
+                .WithExposedHeaders("X-Correlation-Id", "X-Request-Id", "Idempotency-Replayed");
+        }
+        else if (builder.Environment.IsDevelopment())
+        {
+            policy.WithOrigins("http://localhost:5173", "http://localhost:3000")
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials()
+                .WithExposedHeaders("X-Correlation-Id", "X-Request-Id", "Idempotency-Replayed");
+        }
+    });
+});
 
 if (builder.Environment.IsDevelopment())
 {
@@ -87,13 +161,13 @@ builder.Services.AddIamAuthentication(
             email.LogTokensInDevelopment = false;
     });
 
-// 4. OpenAPI 3.1 + Scalar Interactive API Reference
+// 5. OpenAPI 3.1 + Scalar Interactive API Reference
 builder.Services.AddOpenApi("v1", options =>
 {
     options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
 });
 
-// 5. Health Checks (PostgreSQL Control Plane, PostgreSQL Academy DB, Redis)
+// 6. Health Checks (PostgreSQL Control Plane, PostgreSQL Academy DB, Redis)
 builder.Services.AddHealthChecks()
     .AddCheck("postgres-control-plane", new PostgreSqlHealthCheck(controlPlaneConnectionString, "control_plane"))
     .AddCheck("postgres-academy", new PostgreSqlHealthCheck(academyDefaultConnectionString, "academy_default"))
@@ -113,13 +187,16 @@ app.UseSerilogRequestLogging(options =>
             diagnosticContext.Set("RequestId", requestId);
     };
 });
+app.UseCors("CohesioFrontend");
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
 if (app.Environment.IsDevelopment())
 {
+    await DevelopmentDatabaseMigrator.ApplyMigrationsAsync(app.Services);
     await DevelopmentIamSeeder.SeedAsync(app.Services);
+    await DevelopmentLmsSeeder.SeedAsync(app.Services);
 
     app.MapOpenApi();
     app.MapScalarApiReference(options =>
@@ -153,7 +230,14 @@ app.MapHealthChecks("/health", new HealthCheckOptions
     }
 }).AllowAnonymous();
 
+// 7. Thin Presentation Minimal API endpoints for all 7 standalone modules
 app.MapIamEndpoints();
+app.MapTenancyEndpoints();
+app.MapBillingEndpoints();
+app.MapPeopleEndpoints();
+app.MapCatalogEndpoints();
+app.MapOfferingsEndpoints();
+app.MapLearningEndpoints();
 
 app.Run();
 

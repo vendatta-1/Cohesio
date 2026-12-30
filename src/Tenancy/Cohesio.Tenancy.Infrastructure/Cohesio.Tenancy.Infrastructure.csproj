@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Cohesio.BuildingBlocks.Infrastructure\Cohesio.BuildingBlocks.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\IAM\Cohesio.IAM.Application\Cohesio.IAM.Application.csproj" />
+    <ProjectReference Include="..\Cohesio.Tenancy.Application\Cohesio.Tenancy.Application.csproj" />
+    <ProjectReference Include="..\Cohesio.Tenancy.Domain\Cohesio.Tenancy.Domain.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -58,11 +58,16 @@ Security documentation is stored under `06-security/`.
 
 Versioned implementation references, implemented database schemas, application use-case catalogs, operations runbooks, and changelogs:
 
-- `04-application/iam-application-workflows.md` — [Implemented IAM Application Use Cases & Prioritized Backlog](04-application/iam-application-workflows.md) (107 Commands & Queries + 3 Authorization Evaluators).
+- `03-architecture/cohesio-system-business-logic-and-integration-guide.md` — [Complete System Business Logic, Module Relationships & Frontend Integration Handbook](03-architecture/cohesio-system-business-logic-and-integration-guide.md) (end-to-end architecture, cross-module contracts, Mermaid sequence flows, React SPA auth/cookie/idempotency playbook, and numeric enum reference).
+- `04-application/iam-application-workflows.md` — [Implemented IAM Application Use Cases & Prioritized Backlog](04-application/iam-application-workflows.md) (116 Commands & Queries + 3 Authorization Evaluators).
+- `04-application/modules-application-workflows.md` — [Implemented Business Modules Application Use Cases](04-application/modules-application-workflows.md) (51 CQRS Commands & Queries across `Tenancy`, `Billing`, `People`, `Catalog`, `Offerings`, `Learning`).
+- `07-api/postman/` — Ready-to-import [Postman Collection v2.1 (65 requests across 8 folders)](07-api/postman/Cohesio.postman_collection.json) and [Local Development Environment (43 pre-wired variables)](07-api/postman/Cohesio.Local.postman_environment.json).
 - `08-data/iam-implemented-database-schema.md` — [Implemented IAM PostgreSQL Schema & ER Diagrams](08-data/iam-implemented-database-schema.md) (41 tables across `platform_iam`, `tenant_iam`, `academy_iam`).
-- `09-engineering/building-blocks/` — Shared BuildingBlocks implementation reference and [changelog](09-engineering/building-blocks/changelog.md) (`v1.3`).
-- `09-engineering/iam/` — Versioned IAM implementation reference (`current/`, `versions/`, and [changelog](09-engineering/iam/changelog.md), `v1.3`).
-- `12-operations/local-development-guide.md` — [Local Development, Docker Compose (Postgres 18 / Redis 7.4 / Seq), Migrations & Scalar Guide](12-operations/local-development-guide.md).
+- `08-data/modules-implemented-database-schema.md` — [Implemented Business Modules PostgreSQL Schema & ER Diagrams](08-data/modules-implemented-database-schema.md) (46 tables across `tenancy`, `billing`, `people`, `catalog`, `offerings`, `learning`).
+- `09-engineering/building-blocks/` — Shared BuildingBlocks implementation reference and [changelog](09-engineering/building-blocks/changelog.md) (`v1.5`).
+- `09-engineering/iam/` — Versioned IAM implementation reference (`current/`, `versions/`, and [changelog](09-engineering/iam/changelog.md), `v1.5`).
+- `09-engineering/modules/` — Versioned Business Modules implementation reference (`current/{tenancy,billing,people,catalog,offerings,learning}.md`, `versions/`, and [changelog](09-engineering/modules/changelog.md), `v2.0`).
+- `12-operations/local-development-guide.md` — [Local Development, Docker Compose (Postgres 18 / Redis 7.4 / Seq / Mailpit), Migrations & Scalar Guide](12-operations/local-development-guide.md) (`v1.4`).
 
 ### Module Coverage
 
@@ -76,6 +81,7 @@ The current documentation covers:
 - People
 - Catalog & Curriculum
 - Course Offerings
+- Learning & Enrollment
 
 Module-specific documentation is organized by document type across the requirements, architecture, domain, security, API, data, engineering, and testing directories.
 

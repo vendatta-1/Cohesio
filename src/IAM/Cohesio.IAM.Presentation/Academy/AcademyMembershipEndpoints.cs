@@ -7,6 +7,7 @@ using Cohesio.BuildingBlocks.Presentation.Results;
 using Cohesio.IAM.Application.Academy.Memberships;
 using Cohesio.IAM.Application.Academy.Memberships.Activate;
 using Cohesio.IAM.Application.Academy.Memberships.Create;
+using Cohesio.IAM.Application.Academy.Memberships.List;
 using Cohesio.IAM.Application.Academy.Memberships.Revoke;
 using Cohesio.IAM.Application.Academy.Memberships.Suspend;
 using Cohesio.IAM.Domain.Academy.Permissions;
@@ -41,6 +42,17 @@ public static class AcademyMembershipEndpoints
         .RequireAcademyPermission(AcademyPermissionCatalog.AccountsUpdate)
         .WithIdempotency(IdempotencyScope.Academy, "academy.memberships.create")
         .WithName("CreateAcademyMembership");
+
+        group.MapGet("/", async (
+            Guid academyId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListAcademyMembershipsQuery(academyId), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.MembershipsRead)
+        .WithName("ListAcademyMemberships");
 
         group.MapPost("/{membershipId:guid}/activate", async (
             Guid academyId,

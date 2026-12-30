@@ -19,6 +19,9 @@ public sealed class AuthEmailTemplateRenderer(IOptions<AuthEmailOptions> options
 
         var baseUrl = options.Value.FrontendBaseUrl.TrimEnd('/');
         var contextLabel = payload.IdentityContext.ToString();
+        var contextParam = payload.IdentityContext.ToString().ToLowerInvariant();
+        var academyQuery = payload.ContextId.HasValue ? $"&academyId={payload.ContextId.Value:D}" : string.Empty;
+        var academyQueryHtml = payload.ContextId.HasValue ? $"&amp;academyId={payload.ContextId.Value:D}" : string.Empty;
         var encodedToken = WebUtility.HtmlEncode(payload.Token ?? string.Empty);
         var urlToken = Uri.EscapeDataString(payload.Token ?? string.Empty);
         var expiryNote = payload.ExpiresAtUtc.HasValue
@@ -29,19 +32,21 @@ public sealed class AuthEmailTemplateRenderer(IOptions<AuthEmailOptions> options
         {
             AuthNotificationType.EmailVerification => new EmailMessage(
                 To: payload.RecipientEmail,
-                Subject: $"[Cohesio {contextLabel}] Confirm your email address",
+                Subject: $"Welcome to Cohesio ({contextLabel}) — Confirm your email address",
                 HtmlBody: $"""
-                    <h2>Confirm your Cohesio {contextLabel} email</h2>
-                    <p>Use the verification link or single-use token below to activate your account:</p>
-                    <p><a href="{baseUrl}/verify-email?token={urlToken}&amp;email={Uri.EscapeDataString(payload.RecipientEmail)}">Verify Email Address</a></p>
-                    <p><strong>Token:</strong> <code>{encodedToken}</code></p>
+                    <h2>Welcome to Cohesio {contextLabel}</h2>
+                    <p>Your account has been created. Please confirm your email address using the link or single-use verification token below to activate your account and sign in:</p>
+                    <p><a href="{baseUrl}/verify-email?context={contextParam}&amp;email={Uri.EscapeDataString(payload.RecipientEmail)}&amp;token={urlToken}{academyQueryHtml}">Verify Email Address</a></p>
+                    <p><strong>Verification Token:</strong> <code>{encodedToken}</code></p>
                     <p>{WebUtility.HtmlEncode(expiryNote)}</p>
                     """,
                 PlainTextBody: $"""
-                    Confirm your Cohesio {contextLabel} email
+                    Welcome to Cohesio {contextLabel}
+
+                    Your account has been created. Confirm your email address to activate your account and sign in:
 
                     Verification token: {payload.Token}
-                    Link: {baseUrl}/verify-email?token={urlToken}&email={Uri.EscapeDataString(payload.RecipientEmail)}
+                    Link: {baseUrl}/verify-email?context={contextParam}&email={Uri.EscapeDataString(payload.RecipientEmail)}&token={urlToken}{academyQuery}
                     {expiryNote}
                     """),
 

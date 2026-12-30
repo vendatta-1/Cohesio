@@ -88,10 +88,10 @@ public sealed class AcademyAuthenticationServiceTests
         Assert.True(regDuplicate.IsSuccess);
         Assert.Single(dispatcher.Messages);
 
-        // Login BEFORE email verification must fail
+        // Login BEFORE email verification must fail with EmailNotVerified
         var preVerifyLogin = await auth.LoginAsync(academyId, "student@academy.edu", "StudentPass1", null, null);
         Assert.True(preVerifyLogin.IsFailure);
-        Assert.Equal(IamAuthErrorCodes.InvalidCredentials.Value, preVerifyLogin.Error.Code);
+        Assert.Equal(IamAuthErrorCodes.EmailNotVerified.Value, preVerifyLogin.Error.Code);
 
         // Verify email using dispatched single-use token
         var verificationToken = dispatcher.Messages[0].Token!;
@@ -120,7 +120,7 @@ public sealed class AcademyAuthenticationServiceTests
     [Fact]
     public async Task ProvisionAccount_creates_active_academy_staff_account_ready_for_login()
     {
-        var (provider, _, _) = BuildHost();
+        var (provider, _, dispatcher) = BuildHost();
         using var scope = provider.CreateScope();
 
         var academyId = Guid.NewGuid();
@@ -136,6 +136,15 @@ public sealed class AcademyAuthenticationServiceTests
             academyActor);
 
         Assert.True(provisioned.IsSuccess);
+        Assert.Single(dispatcher.Messages);
+        Assert.Equal(AuthNotificationType.EmailVerification, dispatcher.Messages[0].Type);
+
+        var preVerify = await auth.LoginAsync(academyId, "instructor@academy.edu", "Instructor123", "Browser", "127.0.0.1");
+        Assert.True(preVerify.IsFailure);
+        Assert.Equal(IamAuthErrorCodes.EmailNotVerified.Value, preVerify.Error.Code);
+
+        var verify = await auth.VerifyEmailAsync(academyId, "instructor@academy.edu", dispatcher.Messages[0].Token!);
+        Assert.True(verify.IsSuccess);
 
         var login = await auth.LoginAsync(academyId, "instructor@academy.edu", "Instructor123", "Browser", "127.0.0.1");
         Assert.True(login.IsSuccess);

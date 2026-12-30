@@ -32,6 +32,7 @@ public sealed class ProvisionTenantAccountCommandHandler(
             request.InitialTenantId,
             request.ActivateImmediately,
             actorResult.Value,
+            request.RequireEmailConfirmation,
             cancellationToken);
     }
 }

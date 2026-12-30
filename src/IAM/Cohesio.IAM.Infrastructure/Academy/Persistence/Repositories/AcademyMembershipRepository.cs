@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.IAM.Application.Academy.Abstractions;
@@ -17,6 +20,9 @@ internal sealed class AcademyMembershipRepository(AcademyIamDbContext dbContext)
         AcademyAccountId accountId,
         CancellationToken cancellationToken = default) =>
         dbContext.Memberships.SingleOrDefaultAsync(x => x.AcademyAccountId == accountId, cancellationToken);
+
+    public async Task<IReadOnlyList<AcademyMembership>> ListByAcademyAsync(Guid academyId, CancellationToken cancellationToken = default) =>
+        await dbContext.Memberships.AsNoTracking().Where(x => x.AcademyId == academyId).OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
 
     public async Task AddAsync(AcademyMembership membership, CancellationToken cancellationToken = default) =>
         await dbContext.Memberships.AddAsync(membership, cancellationToken);

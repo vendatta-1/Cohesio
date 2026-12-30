@@ -220,7 +220,7 @@ public sealed class PlatformAuthenticationServiceTests
     [Fact]
     public async Task ProvisionOperator_creates_identity_and_domain_operator_ready_for_signin()
     {
-        var (provider, _, _) = BuildHost();
+        var (provider, _, dispatcher) = BuildHost();
         using var scope = provider.CreateScope();
 
         var auth = scope.ServiceProvider.GetRequiredService<IPlatformAuthenticationService>();
@@ -234,6 +234,15 @@ public sealed class PlatformAuthenticationServiceTests
             adminActor);
 
         Assert.True(provisioned.IsSuccess);
+        Assert.Single(dispatcher.Messages);
+        Assert.Equal(AuthNotificationType.EmailVerification, dispatcher.Messages[0].Type);
+
+        var preVerify = await auth.SignInAsync("new.ops@cohesio.io", "Provisioned!Pass2026", "Scalar", "127.0.0.1");
+        Assert.True(preVerify.IsFailure);
+        Assert.Equal(IamAuthErrorCodes.EmailNotVerified.Value, preVerify.Error.Code);
+
+        var verify = await auth.VerifyEmailAsync("new.ops@cohesio.io", dispatcher.Messages[0].Token!);
+        Assert.True(verify.IsSuccess);
 
         var signIn = await auth.SignInAsync("new.ops@cohesio.io", "Provisioned!Pass2026", "Scalar", "127.0.0.1");
         Assert.True(signIn.IsSuccess);

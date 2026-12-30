@@ -28,6 +28,9 @@ internal sealed class PlatformPermissionRepository(PlatformIamDbContext dbContex
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<PlatformPermission>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        await dbContext.Permissions.AsNoTracking().OrderBy(x => x.Resource).ThenBy(x => x.Name).ToListAsync(cancellationToken);
+
     public async Task AddAsync(PlatformPermission permission, CancellationToken cancellationToken = default) =>
         await dbContext.Permissions.AddAsync(permission, cancellationToken);
 }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Modules;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Results;
 using Cohesio.BuildingBlocks.Domain.Enums;
@@ -34,7 +35,8 @@ public sealed class TenantAuthenticationService(
     IJwtTokenService jwtTokenService,
     ITokenRevocationStore tokenRevocationStore,
     IAuthNotificationDispatcher notificationDispatcher,
-    IClock clock) : ITenantAuthenticationService
+    IClock clock,
+    ITenantEntitlementChecker? entitlementChecker = null) : ITenantAuthenticationService
 {
     private static readonly string[] TotpAndRecoveryMethods = ["totp", "recovery_code"];
 
@@ -62,6 +64,9 @@ public sealed class TenantAuthenticationService(
 
             return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.InvalidCredentials());
         }
+
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
 
         var account = await accountRepository.GetByIdentityUserIdAsync(
             new TenantIdentityUserId(user.Id),
@@ -121,6 +126,9 @@ public sealed class TenantAuthenticationService(
 
         if (await userManager.IsLockedOutAsync(user))
             return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.AccountLocked());
+
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
 
         var account = await accountRepository.GetByIdentityUserIdAsync(
             new TenantIdentityUserId(user.Id),
@@ -395,6 +403,9 @@ public sealed class TenantAuthenticationService(
         if (user is null)
             return Result.Success();
 
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
+
         var account = await accountRepository.GetByIdentityUserIdAsync(
             new TenantIdentityUserId(user.Id),
             cancellationToken);
@@ -645,6 +656,73 @@ public sealed class TenantAuthenticationService(
     }
 
     /// <inheritdoc />
+    public async Task<Result> VerifyEmailAsync(
+        string email,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null)
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var confirmResult = await userManager.ConfirmEmailAsync(user, token.Trim());
+        if (!confirmResult.Succeeded)
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var account = await accountRepository.GetByIdentityUserIdAsync(
+            new TenantIdentityUserId(user.Id),
+            cancellationToken);
+
+        if (account is null)
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var nowUtc = clock.UtcNow;
+        var systemActor = new ActorReference(account.Id.Value, ActorType.System, IdentityContext.Platform);
+
+        if (account.Status == TenantAccountStatus.PendingActivation)
+            account.Activate(nowUtc, systemActor);
+
+        var memberships = await membershipRepository.GetByAccountIdAsync(account.Id, cancellationToken);
+        foreach (var membership in memberships.Where(m => m.Status == TenantMembershipStatus.Pending))
+        {
+            var tenantSystemActor = new ActorReference(account.Id.Value, ActorType.System, IdentityContext.Tenant, membership.TenantId);
+            membership.Activate(nowUtc, tenantSystemActor);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> ResendEmailVerificationAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return Result.Success();
+
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+            return Result.Success();
+
+        var verificationToken = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        await notificationDispatcher.DispatchAsync(
+            new AuthNotificationMessage(
+                IdentityContext.Tenant,
+                AuthNotificationType.EmailVerification,
+                user.Email,
+                verificationToken,
+                clock.UtcNow.AddHours(24),
+                ContextId: null),
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
     public async Task<Result<Guid>> ProvisionAccountAsync(
         string email,
         string displayName,
@@ -652,11 +730,20 @@ public sealed class TenantAuthenticationService(
         Guid? initialTenantId,
         bool activateImmediately,
         ActorReference actor,
+        bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
         if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
             return Result.Failure<Guid>(TenantIamErrors.DomainRuleViolation($"A Tenant account with email '{normalizedEmail}' already exists."));
+
+        if (initialTenantId.HasValue && initialTenantId.Value != Guid.Empty && entitlementChecker is not null)
+        {
+            var currentCount = await dbContext.Memberships
+                .CountAsync(m => m.TenantId == initialTenantId.Value && m.Status != TenantMembershipStatus.Revoked, cancellationToken);
+            if (!await entitlementChecker.CanCreateUserAsync(initialTenantId.Value, currentCount, cancellationToken))
+                return Result.Failure<Guid>(IamAuthErrors.PlanLimitExceeded("Current subscription plan user/account limit has been reached. Upgrade your plan to add more accounts."));
+        }
 
         var identityUser = new TenantIdentityUser
         {
@@ -664,7 +751,7 @@ public sealed class TenantAuthenticationService(
             UserName = normalizedEmail,
             Email = normalizedEmail,
             DisplayName = displayName.Trim(),
-            EmailConfirmed = true
+            EmailConfirmed = !requireEmailConfirmation
         };
 
         var createResult = await userManager.CreateAsync(identityUser, initialPassword);
@@ -680,7 +767,7 @@ public sealed class TenantAuthenticationService(
             nowUtc,
             actor);
 
-        if (activateImmediately)
+        if (activateImmediately && !requireEmailConfirmation)
             account.Activate(nowUtc, actor);
 
         await accountRepository.AddAsync(account, cancellationToken);
@@ -694,13 +781,28 @@ public sealed class TenantAuthenticationService(
                 nowUtc,
                 actor);
 
-            if (activateImmediately)
+            if (activateImmediately && !requireEmailConfirmation)
                 membership.Activate(nowUtc, actor);
 
             await membershipRepository.AddAsync(membership, cancellationToken);
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (requireEmailConfirmation)
+        {
+            var verificationToken = await userManager.GenerateEmailConfirmationTokenAsync(identityUser);
+            await notificationDispatcher.DispatchAsync(
+                new AuthNotificationMessage(
+                    IdentityContext.Tenant,
+                    AuthNotificationType.EmailVerification,
+                    normalizedEmail,
+                    verificationToken,
+                    nowUtc.AddHours(24),
+                    ContextId: initialTenantId),
+                cancellationToken);
+        }
+
         return Result.Success(account.Id.Value);
     }
 

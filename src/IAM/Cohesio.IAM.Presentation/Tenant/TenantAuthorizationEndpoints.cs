@@ -22,7 +22,7 @@ public static class TenantAuthorizationEndpoints
 
         group.MapPost("/evaluate", async (
             [FromBody] EvaluateTenantAuthorizationHttpRequest request,
-            ITenantAuthorizationService authorizationService,
+            [FromServices] ITenantAuthorizationService authorizationService,
             CancellationToken cancellationToken) =>
         {
             try

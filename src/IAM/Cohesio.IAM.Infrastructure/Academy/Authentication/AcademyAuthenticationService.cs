@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Cohesio.BuildingBlocks.Application.Abstractions.Modules;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Application.Results;
 using Cohesio.BuildingBlocks.Domain.Enums;
@@ -35,7 +36,9 @@ public sealed class AcademyAuthenticationService(
     IJwtTokenService jwtTokenService,
     ITokenRevocationStore tokenRevocationStore,
     IAuthNotificationDispatcher notificationDispatcher,
-    IClock clock) : IAcademyAuthenticationService
+    IClock clock,
+    ITenantEntitlementChecker? entitlementChecker = null,
+    IAcademyTenantLookup? academyTenantLookup = null) : IAcademyAuthenticationService
 {
     private static readonly string[] TotpAndRecoveryMethods = ["totp", "recovery_code"];
 
@@ -66,6 +69,9 @@ public sealed class AcademyAuthenticationService(
 
             return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.InvalidCredentials());
         }
+
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
 
         var eligibilityResult = await ValidateAcademyEligibilityAsync(academyId, user.Id, cancellationToken);
         if (eligibilityResult.IsFailure)
@@ -119,6 +125,9 @@ public sealed class AcademyAuthenticationService(
 
         if (await userManager.IsLockedOutAsync(user))
             return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.AccountLocked());
+
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
 
         var eligibilityResult = await ValidateAcademyEligibilityAsync(academyId, user.Id, cancellationToken);
         if (eligibilityResult.IsFailure)
@@ -203,6 +212,10 @@ public sealed class AcademyAuthenticationService(
         var existingUser = await userManager.FindByEmailAsync(normalizedEmail);
         if (existingUser is not null)
             return Result.Success(genericResponse);
+
+        var quotaResult = await CheckAcademyUserQuotaAsync(academyId, cancellationToken);
+        if (quotaResult.IsFailure)
+            return Result.Failure<AcademyStudentRegistrationResultDto>(quotaResult.Error);
 
         var identityUser = new AcademyIdentityUser
         {
@@ -323,6 +336,9 @@ public sealed class AcademyAuthenticationService(
         var user = await userManager.FindByIdAsync(challenge.IdentityUserId.ToString("D"));
         if (user is null || await userManager.IsLockedOutAsync(user))
             return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.InvalidCredentials());
+
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
 
         var eligibilityResult = await ValidateAcademyEligibilityAsync(academyId, user.Id, cancellationToken);
         if (eligibilityResult.IsFailure)
@@ -752,6 +768,33 @@ public sealed class AcademyAuthenticationService(
     }
 
     /// <inheritdoc />
+    public async Task<Result> ResendEmailVerificationAsync(
+        Guid academyId,
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return Result.Success();
+
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+            return Result.Success();
+
+        var verificationToken = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        await notificationDispatcher.DispatchAsync(
+            new AuthNotificationMessage(
+                IdentityContext.Academy,
+                AuthNotificationType.EmailVerification,
+                user.Email,
+                verificationToken,
+                clock.UtcNow.AddHours(24),
+                ContextId: academyId),
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
     public async Task<Result<Guid>> ProvisionAccountAsync(
         Guid academyId,
         string email,
@@ -759,11 +802,18 @@ public sealed class AcademyAuthenticationService(
         string initialPassword,
         bool activateImmediately,
         ActorReference actor,
+        bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
         if (await userManager.FindByEmailAsync(normalizedEmail) is not null)
             return Result.Failure<Guid>(AcademyIamErrors.DomainRuleViolation($"An Academy account with email '{normalizedEmail}' already exists."));
+
+        var quotaResult = await CheckAcademyUserQuotaAsync(academyId, cancellationToken);
+        if (quotaResult.IsFailure)
+            return Result.Failure<Guid>(quotaResult.Error);
+
+        var autoActivate = activateImmediately && !requireEmailConfirmation;
 
         var identityUser = new AcademyIdentityUser
         {
@@ -771,7 +821,7 @@ public sealed class AcademyAuthenticationService(
             UserName = normalizedEmail,
             Email = normalizedEmail,
             DisplayName = displayName.Trim(),
-            EmailConfirmed = activateImmediately
+            EmailConfirmed = !requireEmailConfirmation
         };
 
         var createResult = await userManager.CreateAsync(identityUser, initialPassword);
@@ -789,7 +839,7 @@ public sealed class AcademyAuthenticationService(
             nowUtc,
             actor);
 
-        if (activateImmediately)
+        if (autoActivate)
         {
             account.ConfirmEmail(nowUtc, actor);
             account.Activate(nowUtc, actor);
@@ -801,13 +851,45 @@ public sealed class AcademyAuthenticationService(
             accountId,
             nowUtc,
             actor,
-            activateImmediately: activateImmediately);
+            activateImmediately: autoActivate);
 
         await accountRepository.AddAsync(account, cancellationToken);
         await membershipRepository.AddAsync(membership, cancellationToken);
         await unitOfWork.SaveChangesAsync(cancellationToken);
 
+        if (requireEmailConfirmation)
+        {
+            var verificationToken = await userManager.GenerateEmailConfirmationTokenAsync(identityUser);
+            await notificationDispatcher.DispatchAsync(
+                new AuthNotificationMessage(
+                    IdentityContext.Academy,
+                    AuthNotificationType.EmailVerification,
+                    normalizedEmail,
+                    verificationToken,
+                    nowUtc.AddHours(24),
+                    ContextId: academyId),
+                cancellationToken);
+        }
+
         return Result.Success(account.Id.Value);
+    }
+
+    private async Task<Result> CheckAcademyUserQuotaAsync(Guid academyId, CancellationToken cancellationToken)
+    {
+        if (entitlementChecker is null || academyTenantLookup is null)
+            return Result.Success();
+
+        var tenantId = await academyTenantLookup.GetTenantIdForAcademyAsync(academyId, cancellationToken);
+        if (!tenantId.HasValue)
+            return Result.Success();
+
+        var currentCount = await dbContext.Accounts
+            .CountAsync(a => a.AcademyId == academyId && a.Status != AcademyAccountStatus.Deactivated, cancellationToken);
+
+        if (!await entitlementChecker.CanCreateUserAsync(tenantId.Value, currentCount, cancellationToken))
+            return Result.Failure(IamAuthErrors.PlanLimitExceeded("Current subscription plan user/account limit has been reached. Upgrade your plan to add more accounts."));
+
+        return Result.Success();
     }
 
     private async Task<Result<AcademyAccount>> ValidateAcademyEligibilityAsync(

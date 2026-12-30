@@ -23,7 +23,7 @@ public static class PlatformAuthorizationEndpoints
 
         group.MapPost("/evaluate", async (
             [FromBody] EvaluatePlatformAuthorizationHttpRequest request,
-            IPlatformAuthorizationService authorizationService,
+            [FromServices] IPlatformAuthorizationService authorizationService,
             CancellationToken cancellationToken) =>
         {
             try

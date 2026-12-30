@@ -11,6 +11,9 @@ public sealed class DevelopmentSeedOptions
     /// <summary>Configuration section path.</summary>
     public const string SectionName = "Cohesio:DevelopmentSeed";
 
+    /// <summary>Gets or sets whether pending EF Core migrations auto-apply on Development startup.</summary>
+    public bool AutoMigrate { get; set; }
+
     /// <summary>Gets or sets whether local development IAM seeding executes on startup.</summary>
     public bool Enabled { get; set; }
 

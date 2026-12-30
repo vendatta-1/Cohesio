@@ -16,6 +16,8 @@ public static class IamAuthErrorCodes
     public static readonly IamAuthErrorCode PasswordPolicyFailed = new("IamAuth.PasswordPolicyFailed");
     public static readonly IamAuthErrorCode ResetTokenInvalid = new("IamAuth.ResetTokenInvalid");
     public static readonly IamAuthErrorCode EmailVerificationInvalid = new("IamAuth.EmailVerificationInvalid");
+    public static readonly IamAuthErrorCode EmailNotVerified = new("IamAuth.EmailNotVerified");
+    public static readonly IamAuthErrorCode PlanLimitExceeded = new("IamAuth.PlanLimitExceeded");
     public static readonly IamAuthErrorCode ExternalEmailUnverified = new("IamAuth.ExternalEmailUnverified");
     public static readonly IamAuthErrorCode ExternalLoginNotLinked = new("IamAuth.ExternalLoginNotLinked");
     public static readonly IamAuthErrorCode ExternalLoginAlreadyLinked = new("IamAuth.ExternalLoginConflict");

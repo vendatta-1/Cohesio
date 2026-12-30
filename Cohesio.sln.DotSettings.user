@@ -1,29 +1,9 @@
 ﻿<wpf:ResourceDictionary xml:space="preserve" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:s="clr-namespace:System;assembly=mscorlib" xmlns:ss="urn:shemas-jetbrains-com:settings-storage-xaml" xmlns:wpf="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+	<s:String x:Key="/Default/CodeInspection/ExcludedFiles/FilesAndFoldersToSkip2/=7020124F_002D9FFC_002D4AC3_002D8F3D_002DAAB8E0240759_002Ff_003AServiceProvider_002Ecs_002Fl_003A_002E_002E_003F_002E_002E_003F_002Econfig_003FJetBrains_003FRider2026_002E3_003Fresharper_002Dhost_003FSourcesCache_003Fdb31f833b312bc92fbd376adfd43aa89f9abb4df5193b7ac4e9f3a4d064b798_003FServiceProvider_002Ecs/@EntryIndexedValue">ForceIncluded</s:String>
 	<s:String x:Key="/Default/CodeInspection/ExcludedFiles/FilesAndFoldersToSkip2/=7020124F_002D9FFC_002D4AC3_002D8F3D_002DAAB8E0240759_002Ff_003AUserManager_002Ecs_002Fl_003A_002E_002E_003F_002E_002E_003F_002Econfig_003FJetBrains_003FRider2026_002E3_003Fresharper_002Dhost_003FSourcesCache_003F43458798b06147ea5a8c94f0f58349e2a86ceaceffb6b59bd9d981b27d4236ef_003FUserManager_002Ecs/@EntryIndexedValue">ForceIncluded</s:String>
+	<s:String x:Key="/Default/CodeInspection/ExcludedFiles/FilesAndFoldersToSkip2/=7020124F_002D9FFC_002D4AC3_002D8F3D_002DAAB8E0240759_002Ff_003AWebApplicationBuilder_002Ecs_002Fl_003A_002E_002E_003F_002E_002E_003F_002Econfig_003FJetBrains_003FRider2026_002E3_003Fresharper_002Dhost_003FSourcesCache_003F65fd517760b6af8937080f9556679b3b29d5fe2cfc2aeed15e1c6e3d7a7e_003FWebApplicationBuilder_002Ecs/@EntryIndexedValue">ForceIncluded</s:String>
 	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=4b1dc7a8_002Da800_002D4277_002D880c_002De64a2c0dc4ff/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" IsActive="True" Name="Success_ShouldCreateSuccessfulResult" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
-  &lt;TestAncestor&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ResultTests.Success_ShouldCreateSuccessfulResult&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ResultTests.Failure_ShouldCreateFaildResult&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ErrorTests.None_ShouldHaveEmptyCode&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ErrorTests.Failure_ShouldCreateError&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ErrorTests.NotFound_ShouldCreateError&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ErrorTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ResultOfTTests.Failure_ShouldReturnFailedResultWithProvidedError&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ResultOfTTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.PagedResultTests.Zero_ShallNotPassForPageNumber&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.PagedResultTests.Zero_ShallNotPassForPageSize&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.PagedResultTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Messaging.MessagingContractTests.CommandAndQueryContracts_ShouldUseResultResponseTypes&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Messaging.MessagingContractTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.LoggingBehaviorTests.GenericBehavior_ShouldLogSuccessfulExecutionWithoutRequestPayload&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.LoggingBehaviorTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.PerformanceBehaviorTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Behaviors.ValidationBehaviorTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::69B852EB-193E-31C7-3244-06A1007F83D2::net10.0::Cohesio.BuildingBlocks.Application.Tests.Results.ValidationErrorTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::36637D3D-AEAD-EAA7-A1A8-D5E3420C1A49::net10.0::Cohesio.IAM.Application.Tests.Platform.PlatformIamApplicationTests&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::D453E470-0F32-9E59-1762-AB68167EAF0C::net10.0::Cohesio.PlatformIAM.Domain.Tests.Entities.PlatformOperatorTests.Create_rejects_actor_from_another_identity_context&lt;/TestId&gt;
-    &lt;TestId&gt;xUnit::D453E470-0F32-9E59-1762-AB68167EAF0C::net10.0::Cohesio.PlatformIAM.Domain.Tests.Entities.PlatformOperatorTests&lt;/TestId&gt;
-  &lt;/TestAncestor&gt;
+  &lt;Project Location="" Presentation="&amp;lt;tests&amp;gt;" /&gt;
 &lt;/SessionState&gt;</s:String>
 	<s:String x:Key="/Default/Environment/UnitTesting/UnitTestSessionStore/Sessions/=58c56b00_002Df81e_002D48fd_002Da74f_002Dc8e84271fcf4/@EntryIndexedValue">&lt;SessionState ContinuousTestingMode="0" Name="Continuous Testing" xmlns="urn:schemas-jetbrains-com:jetbrains-ut-session"&gt;
   &lt;Solution /&gt;

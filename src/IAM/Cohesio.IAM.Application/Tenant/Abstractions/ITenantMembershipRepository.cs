@@ -17,5 +17,7 @@ public interface ITenantMembershipRepository
     Task<IReadOnlyList<TenantMembership>> GetByAccountIdAsync(
         TenantAccountId accountId,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TenantMembership>> ListByTenantIdAsync(Guid? tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TenantMembership>>([]);
     Task AddAsync(TenantMembership membership, CancellationToken cancellationToken = default);
 }

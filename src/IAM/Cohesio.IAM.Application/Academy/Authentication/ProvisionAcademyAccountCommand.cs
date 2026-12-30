@@ -14,9 +14,10 @@ public sealed record ProvisionAcademyAccountCommand(
     string Email,
     string DisplayName,
     string InitialPassword,
-    bool ActivateImmediately = true) : ICommand<Guid>
+    bool ActivateImmediately = true,
+    bool RequireEmailConfirmation = true) : ICommand<Guid>
 {
     /// <summary>Returns a redacted representation safe for logs and diagnostics.</summary>
     public override string ToString() =>
-        $"{nameof(ProvisionAcademyAccountCommand)} {{ AcademyId = {AcademyId}, Email = {Email}, DisplayName = {DisplayName}, InitialPassword = [REDACTED], ActivateImmediately = {ActivateImmediately} }}";
+        $"{nameof(ProvisionAcademyAccountCommand)} {{ AcademyId = {AcademyId}, Email = {Email}, DisplayName = {DisplayName}, InitialPassword = [REDACTED], ActivateImmediately = {ActivateImmediately}, RequireEmailConfirmation = {RequireEmailConfirmation} }}";
 }

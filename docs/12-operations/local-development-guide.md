@@ -1,7 +1,7 @@
 # Cohesio Local Development & Operations Guide
 
 **Document ID:** COH-OPS-LOCAL-DEV  
-**Version:** 1.2  
+**Version:** 1.4  
 **Status:** Under Review  
 **Date:** 2026-12-30  
 **Related Standard:** [Docker Development Environment Standard](technical-baseline/docker-development-environment-standard.md)
@@ -43,7 +43,11 @@
 
 ## 3. Applying EF Core PostgreSQL Migrations
 
-Apply migrations to each isolated `DbContext` explicitly:
+### Automatic in `Development` (Default)
+When running `Cohesio.Api` in `ASPNETCORE_ENVIRONMENT=Development` with `Cohesio:DevelopmentSeed:AutoMigrate = true` (enabled by default in `appsettings.Development.json`, **always disabled outside `Development`**), `DevelopmentDatabaseMigrator` automatically applies all pending migrations for all **9 isolated `DbContext`s** (Control Plane: `PlatformIamDbContext`, `TenantIamDbContext`, `TenancyDbContext`, `BillingDbContext`; Academy Data Plane: `AcademyIamDbContext`, `PeopleDbContext`, `CatalogDbContext`, `OfferingsDbContext`, `LearningDbContext`) right before `DevelopmentIamSeeder` and `DevelopmentLmsSeeder` run — so rebuilding/restarting via `docker compose --profile full up --build -d` or `dotnet run` requires zero manual migration commands.
+
+### Manual CLI Commands (Optional / CI / Production)
+You can still apply migrations explicitly to each isolated `DbContext`:
 
 ```bash
 # 1. Platform IAM -> cohesio_control_plane (schema: platform_iam)
@@ -63,6 +67,42 @@ ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
   --project src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj \
   --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
   --context AcademyIamDbContext
+
+# 4. Tenancy -> cohesio_control_plane (schema: tenancy)
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
+  --project src/Tenancy/Cohesio.Tenancy.Infrastructure/Cohesio.Tenancy.Infrastructure.csproj \
+  --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
+  --context TenancyDbContext
+
+# 5. Billing -> cohesio_control_plane (schema: billing)
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
+  --project src/Billing/Cohesio.Billing.Infrastructure/Cohesio.Billing.Infrastructure.csproj \
+  --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
+  --context BillingDbContext
+
+# 6. People -> cohesio_academy_dev (schema: people)
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
+  --project src/People/Cohesio.People.Infrastructure/Cohesio.People.Infrastructure.csproj \
+  --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
+  --context PeopleDbContext
+
+# 7. Catalog -> cohesio_academy_dev (schema: catalog)
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
+  --project src/Catalog/Cohesio.Catalog.Infrastructure/Cohesio.Catalog.Infrastructure.csproj \
+  --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
+  --context CatalogDbContext
+
+# 8. Offerings -> cohesio_academy_dev (schema: offerings)
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
+  --project src/Offerings/Cohesio.Offerings.Infrastructure/Cohesio.Offerings.Infrastructure.csproj \
+  --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
+  --context OfferingsDbContext
+
+# 9. Learning -> cohesio_academy_dev (schema: learning)
+ASPNETCORE_ENVIRONMENT=Development dotnet ef database update \
+  --project src/Learning/Cohesio.Learning.Infrastructure/Cohesio.Learning.Infrastructure.csproj \
+  --startup-project src/API/Cohesio.Api/Cohesio.Api.csproj \
+  --context LearningDbContext
 ```
 
 ---
@@ -104,6 +144,7 @@ When running in `ASPNETCORE_ENVIRONMENT=Development` with `Cohesio:DevelopmentSe
 4. For browser cookie testing, add request header `X-Auth-Transport: cookie` to receive the refresh token in an `HttpOnly; SameSite=Strict` cookie instead of JSON.
 5. In `Development`, `OutboxAuthNotificationDispatcher` persists every verification/reset/alert notification into `outbox_messages`, the background Outbox worker delivers the rendered HTML + plain-text email to **Mailpit** (`http://localhost:8025`), and when `Cohesio:Iam:Email:LogTokensInDevelopment` is `true`, tokens also print to Console & Seq (`http://localhost:5341`).
 6. To test **Pass 2 Third-Party OAuth** locally, enable `Cohesio:Iam:ExternalAuth:Google` (`Enabled`, `ClientId`) or `Cohesio:Iam:ExternalAuth:GitHub` (`Enabled`, `ClientId`, `ClientSecret`, `AllowedRedirectUris`) via User Secrets.
+7. **React Frontend Ready:** CORS is pre-configured in `appsettings.Development.json` for `http://localhost:5173` and `http://localhost:3000` with `AllowCredentials()`, and `DevelopmentLmsSeeder` seeds a ready-to-browse Tenant, Academy (`demo.cohesio.local`), Branch (`33333333-3333-3333-3333-333333333333`), Pro Plan, Published Course (`44444444-4444-4444-4444-444444444444`), Published Offering (`55555555-5555-5555-5555-555555555555`), and enrollable Cohort (`66666666-6666-6666-6666-666666666666`). See [Business Modules & React Integration Guide](../09-engineering/modules/README.md).
 
 ---
 

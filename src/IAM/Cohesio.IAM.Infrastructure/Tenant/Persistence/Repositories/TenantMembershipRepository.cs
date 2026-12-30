@@ -32,6 +32,16 @@ internal sealed class TenantMembershipRepository(TenantIamDbContext dbContext) :
             .Where(x => x.TenantAccountId == accountId)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<TenantMembership>> ListByTenantIdAsync(
+        Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Memberships.AsNoTracking();
+        if (tenantId.HasValue && tenantId.Value != Guid.Empty)
+            query = query.Where(x => x.TenantId == tenantId.Value);
+        return await query.OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(TenantMembership membership, CancellationToken cancellationToken = default) =>
         await dbContext.Memberships.AddAsync(membership, cancellationToken);
 }

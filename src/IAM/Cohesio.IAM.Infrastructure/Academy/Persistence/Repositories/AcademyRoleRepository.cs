@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -31,6 +32,14 @@ internal sealed class AcademyRoleRepository(AcademyIamDbContext dbContext) : IAc
             .Where(x => ids.Contains(x.Id))
             .ToListAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<AcademyRole>> ListByAcademyAsync(Guid academyId, CancellationToken cancellationToken = default) =>
+        await dbContext.Roles
+            .AsNoTracking()
+            .Include(x => x.Permissions)
+            .Where(x => x.AcademyId == academyId)
+            .OrderBy(x => x.Name)
+            .ToListAsync(cancellationToken);
 
     public async Task AddAsync(AcademyRole role, CancellationToken cancellationToken = default) =>
         await dbContext.Roles.AddAsync(role, cancellationToken);

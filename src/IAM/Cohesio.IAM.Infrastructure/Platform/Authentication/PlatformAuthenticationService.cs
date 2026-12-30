@@ -63,6 +63,9 @@ public sealed class PlatformAuthenticationService(
             return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.InvalidCredentials());
         }
 
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
+
         var platformOperator = await operatorRepository.GetByIdentityUserIdAsync(
             new PlatformIdentityUserId(user.Id),
             cancellationToken);
@@ -349,6 +352,9 @@ public sealed class PlatformAuthenticationService(
         if (user is null)
             return Result.Success();
 
+        if (!user.EmailConfirmed)
+            return Result.Failure<AuthSignInOutcomeDto>(IamAuthErrors.EmailNotVerified());
+
         var platformOperator = await operatorRepository.GetByIdentityUserIdAsync(
             new PlatformIdentityUserId(user.Id),
             cancellationToken);
@@ -614,12 +620,74 @@ public sealed class PlatformAuthenticationService(
     }
 
     /// <inheritdoc />
+    public async Task<Result> VerifyEmailAsync(
+        string email,
+        string token,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null)
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var confirmResult = await userManager.ConfirmEmailAsync(user, token.Trim());
+        if (!confirmResult.Succeeded)
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        var platformOperator = await operatorRepository.GetByIdentityUserIdAsync(
+            new PlatformIdentityUserId(user.Id),
+            cancellationToken);
+
+        if (platformOperator is null)
+            return Result.Failure(IamAuthErrors.EmailVerificationInvalid());
+
+        if (platformOperator.Status == PlatformOperatorStatus.PendingActivation)
+        {
+            var nowUtc = clock.UtcNow;
+            var systemActor = new ActorReference(platformOperator.Id.Value, ActorType.System, IdentityContext.Platform);
+            platformOperator.Activate(nowUtc, systemActor);
+            await dbContext.SaveChangesAsync(cancellationToken);
+        }
+
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> ResendEmailVerificationAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(email))
+            return Result.Success();
+
+        var user = await userManager.FindByEmailAsync(email.Trim());
+        if (user is null || user.EmailConfirmed || string.IsNullOrWhiteSpace(user.Email))
+            return Result.Success();
+
+        var verificationToken = await userManager.GenerateEmailConfirmationTokenAsync(user);
+        await notificationDispatcher.DispatchAsync(
+            new AuthNotificationMessage(
+                IdentityContext.Platform,
+                AuthNotificationType.EmailVerification,
+                user.Email,
+                verificationToken,
+                clock.UtcNow.AddHours(24),
+                ContextId: null),
+            cancellationToken);
+
+        return Result.Success();
+    }
+
+    /// <inheritdoc />
     public async Task<Result<Guid>> ProvisionOperatorAsync(
         string email,
         string displayName,
         string initialPassword,
         bool activateImmediately,
         ActorReference actor,
+        bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default)
     {
         var normalizedEmail = email.Trim().ToLowerInvariant();
@@ -632,7 +700,7 @@ public sealed class PlatformAuthenticationService(
             UserName = normalizedEmail,
             Email = normalizedEmail,
             DisplayName = displayName.Trim(),
-            EmailConfirmed = true
+            EmailConfirmed = !requireEmailConfirmation
         };
 
         var createResult = await userManager.CreateAsync(identityUser, initialPassword);
@@ -647,11 +715,25 @@ public sealed class PlatformAuthenticationService(
             nowUtc,
             actor);
 
-        if (activateImmediately)
+        if (activateImmediately && !requireEmailConfirmation)
             platformOperator.Activate(nowUtc, actor);
 
         await operatorRepository.AddAsync(platformOperator, cancellationToken);
         await dbContext.SaveChangesAsync(cancellationToken);
+
+        if (requireEmailConfirmation)
+        {
+            var verificationToken = await userManager.GenerateEmailConfirmationTokenAsync(identityUser);
+            await notificationDispatcher.DispatchAsync(
+                new AuthNotificationMessage(
+                    IdentityContext.Platform,
+                    AuthNotificationType.EmailVerification,
+                    normalizedEmail,
+                    verificationToken,
+                    nowUtc.AddHours(24),
+                    ContextId: null),
+                cancellationToken);
+        }
 
         return Result.Success(platformOperator.Id.Value);
     }

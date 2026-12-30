@@ -123,6 +123,30 @@ public static class PlatformAuthEndpoints
         .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
         .WithName("PlatformResetPassword");
 
+        authGroup.MapPost("/email/verify", async (
+            [FromBody] VerifyPlatformEmailCommand command,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(command, cancellationToken);
+            return result.ToNoContentOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
+        .WithName("PlatformVerifyEmail");
+
+        authGroup.MapPost("/email/resend", async (
+            [FromBody] ResendPlatformEmailVerificationCommand command,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(command, cancellationToken);
+            return result.ToNoContentOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
+        .WithName("PlatformResendEmailVerification");
+
         var protectedAuth = authGroup.MapGroup(string.Empty)
             .RequireAuthorization(IamAuthorizationPolicies.PlatformAuthenticated);
 

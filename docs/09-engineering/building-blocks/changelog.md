@@ -7,6 +7,21 @@ This changelog tracks technical changes made to `src/BuildingBlocks/Cohesio.Buil
 
 ---
 
+## v1.5 — 2026-12-30
+
+- **Status:** Verified
+- **Triggered By:** Full Standalone 4-Layer Business Modules (`Tenancy`, `Billing`, `People`, `Catalog`, `Offerings`, `Learning`) & Per-Academy Data Plane Routing
+
+### Added — Lean `AuditableGuidEntity` Base Class & EF Core Audit Overload (`Domain` + `Infrastructure`)
+- **What:** Added `AuditableGuidEntity` (`Guid`-keyed entity implementing `IAuditableEntity` and `IHasDomainEvents` with cloned `ActorReference` audit metadata) and `AuditingModelBuilderExtensions.ConfigureAuditMetadata<TEntity>()` overload.
+- **Why:** Allow mid-complexity business modules to inherit standard UTC auditing, actor tracking, and transactional domain-event collection without boilerplate strongly typed ID wrapper structs.
+
+### Added — Per-Academy Data Plane Resolver & Cross-Module Read Contracts (`Application`)
+- **What:** Added `IAcademyDatabaseResolver` under `Abstractions/Tenancy/` and `ITenantEntitlementChecker`, `IPeopleInstructorChecker`, `ICatalogVersionReader`, `IOfferingCohortReader`, and `EnrollableCohortSnapshot` under `Abstractions/Modules/`.
+- **Why:** Keep all 6 business modules strictly decoupled with zero direct cross-module Infrastructure or Domain references while enforcing real cross-module invariants (entitlement limits, active instructor verification, published version immutability, and enrollable cohort capacity).
+
+---
+
 ## v1.4 — 2026-12-30
 
 - **Status:** Under Review

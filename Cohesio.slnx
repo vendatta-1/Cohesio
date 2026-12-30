@@ -15,6 +15,42 @@
     <Project Path="src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj" />
     <Project Path="src/IAM/Cohesio.IAM.Presentation/Cohesio.IAM.Presentation.csproj" />
   </Folder>
+  <Folder Name="/src/Tenancy/">
+    <Project Path="src/Tenancy/Cohesio.Tenancy.Domain/Cohesio.Tenancy.Domain.csproj" />
+    <Project Path="src/Tenancy/Cohesio.Tenancy.Application/Cohesio.Tenancy.Application.csproj" />
+    <Project Path="src/Tenancy/Cohesio.Tenancy.Infrastructure/Cohesio.Tenancy.Infrastructure.csproj" />
+    <Project Path="src/Tenancy/Cohesio.Tenancy.Presentation/Cohesio.Tenancy.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Billing/">
+    <Project Path="src/Billing/Cohesio.Billing.Domain/Cohesio.Billing.Domain.csproj" />
+    <Project Path="src/Billing/Cohesio.Billing.Application/Cohesio.Billing.Application.csproj" />
+    <Project Path="src/Billing/Cohesio.Billing.Infrastructure/Cohesio.Billing.Infrastructure.csproj" />
+    <Project Path="src/Billing/Cohesio.Billing.Presentation/Cohesio.Billing.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/People/">
+    <Project Path="src/People/Cohesio.People.Domain/Cohesio.People.Domain.csproj" />
+    <Project Path="src/People/Cohesio.People.Application/Cohesio.People.Application.csproj" />
+    <Project Path="src/People/Cohesio.People.Infrastructure/Cohesio.People.Infrastructure.csproj" />
+    <Project Path="src/People/Cohesio.People.Presentation/Cohesio.People.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Catalog/">
+    <Project Path="src/Catalog/Cohesio.Catalog.Domain/Cohesio.Catalog.Domain.csproj" />
+    <Project Path="src/Catalog/Cohesio.Catalog.Application/Cohesio.Catalog.Application.csproj" />
+    <Project Path="src/Catalog/Cohesio.Catalog.Infrastructure/Cohesio.Catalog.Infrastructure.csproj" />
+    <Project Path="src/Catalog/Cohesio.Catalog.Presentation/Cohesio.Catalog.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Offerings/">
+    <Project Path="src/Offerings/Cohesio.Offerings.Domain/Cohesio.Offerings.Domain.csproj" />
+    <Project Path="src/Offerings/Cohesio.Offerings.Application/Cohesio.Offerings.Application.csproj" />
+    <Project Path="src/Offerings/Cohesio.Offerings.Infrastructure/Cohesio.Offerings.Infrastructure.csproj" />
+    <Project Path="src/Offerings/Cohesio.Offerings.Presentation/Cohesio.Offerings.Presentation.csproj" />
+  </Folder>
+  <Folder Name="/src/Learning/">
+    <Project Path="src/Learning/Cohesio.Learning.Domain/Cohesio.Learning.Domain.csproj" />
+    <Project Path="src/Learning/Cohesio.Learning.Application/Cohesio.Learning.Application.csproj" />
+    <Project Path="src/Learning/Cohesio.Learning.Infrastructure/Cohesio.Learning.Infrastructure.csproj" />
+    <Project Path="src/Learning/Cohesio.Learning.Presentation/Cohesio.Learning.Presentation.csproj" />
+  </Folder>
   <Folder Name="/tests/" />
   <Folder Name="/tests/BuildingBlocks/">
     <Project Path="tests/BuildingBlocks/Cohesio.BuildingBlocks.Application.Tests/Cohesio.BuildingBlocks.Application.Tests.csproj" />
@@ -29,6 +65,51 @@
     <Project Path="tests/IAM/Cohesio.IAM.Domain.Tests/Cohesio.IAM.Domain.Tests.csproj" />
     <Project Path="tests/IAM/Cohesio.IAM.Infrastructure.Tests/Cohesio.IAM.Infrastructure.Tests.csproj" />
     <Project Path="tests/IAM/Cohesio.IAM.Presentation.Tests/Cohesio.IAM.Presentation.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Tenancy/">
+    <Project Path="tests/Tenancy/Cohesio.Tenancy.Domain.Tests/Cohesio.Tenancy.Domain.Tests.csproj" />
+    <Project Path="tests/Tenancy/Cohesio.Tenancy.Application.Tests/Cohesio.Tenancy.Application.Tests.csproj" />
+    <Project Path="tests/Tenancy/Cohesio.Tenancy.Infrastructure.Tests/Cohesio.Tenancy.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Tenancy/Cohesio.Tenancy.Presentation.Tests/Cohesio.Tenancy.Presentation.Tests.csproj" />
+    <Project Path="tests/Tenancy/Cohesio.Tenancy.Architecture.Tests/Cohesio.Tenancy.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Billing/">
+    <Project Path="tests/Billing/Cohesio.Billing.Domain.Tests/Cohesio.Billing.Domain.Tests.csproj" />
+    <Project Path="tests/Billing/Cohesio.Billing.Application.Tests/Cohesio.Billing.Application.Tests.csproj" />
+    <Project Path="tests/Billing/Cohesio.Billing.Infrastructure.Tests/Cohesio.Billing.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Billing/Cohesio.Billing.Presentation.Tests/Cohesio.Billing.Presentation.Tests.csproj" />
+    <Project Path="tests/Billing/Cohesio.Billing.Architecture.Tests/Cohesio.Billing.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/People/">
+    <Project Path="tests/People/Cohesio.People.Domain.Tests/Cohesio.People.Domain.Tests.csproj" />
+    <Project Path="tests/People/Cohesio.People.Application.Tests/Cohesio.People.Application.Tests.csproj" />
+    <Project Path="tests/People/Cohesio.People.Infrastructure.Tests/Cohesio.People.Infrastructure.Tests.csproj" />
+    <Project Path="tests/People/Cohesio.People.Presentation.Tests/Cohesio.People.Presentation.Tests.csproj" />
+    <Project Path="tests/People/Cohesio.People.Architecture.Tests/Cohesio.People.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Catalog/">
+    <Project Path="tests/Catalog/Cohesio.Catalog.Domain.Tests/Cohesio.Catalog.Domain.Tests.csproj" />
+    <Project Path="tests/Catalog/Cohesio.Catalog.Application.Tests/Cohesio.Catalog.Application.Tests.csproj" />
+    <Project Path="tests/Catalog/Cohesio.Catalog.Infrastructure.Tests/Cohesio.Catalog.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Catalog/Cohesio.Catalog.Presentation.Tests/Cohesio.Catalog.Presentation.Tests.csproj" />
+    <Project Path="tests/Catalog/Cohesio.Catalog.Architecture.Tests/Cohesio.Catalog.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Offerings/">
+    <Project Path="tests/Offerings/Cohesio.Offerings.Domain.Tests/Cohesio.Offerings.Domain.Tests.csproj" />
+    <Project Path="tests/Offerings/Cohesio.Offerings.Application.Tests/Cohesio.Offerings.Application.Tests.csproj" />
+    <Project Path="tests/Offerings/Cohesio.Offerings.Infrastructure.Tests/Cohesio.Offerings.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Offerings/Cohesio.Offerings.Presentation.Tests/Cohesio.Offerings.Presentation.Tests.csproj" />
+    <Project Path="tests/Offerings/Cohesio.Offerings.Architecture.Tests/Cohesio.Offerings.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Learning/">
+    <Project Path="tests/Learning/Cohesio.Learning.Domain.Tests/Cohesio.Learning.Domain.Tests.csproj" />
+    <Project Path="tests/Learning/Cohesio.Learning.Application.Tests/Cohesio.Learning.Application.Tests.csproj" />
+    <Project Path="tests/Learning/Cohesio.Learning.Infrastructure.Tests/Cohesio.Learning.Infrastructure.Tests.csproj" />
+    <Project Path="tests/Learning/Cohesio.Learning.Presentation.Tests/Cohesio.Learning.Presentation.Tests.csproj" />
+    <Project Path="tests/Learning/Cohesio.Learning.Architecture.Tests/Cohesio.Learning.Architecture.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Modules/">
+    <Project Path="tests/Modules/Cohesio.Modules.Tests/Cohesio.Modules.Tests.csproj" />
   </Folder>
   <Project Path="ProjectLearning/ProjectLearning.csproj" />
 </Solution>

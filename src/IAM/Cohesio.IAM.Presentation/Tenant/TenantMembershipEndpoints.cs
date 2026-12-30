@@ -8,6 +8,7 @@ using Cohesio.IAM.Application.Tenant.Memberships;
 using Cohesio.IAM.Application.Tenant.Memberships.Activate;
 using Cohesio.IAM.Application.Tenant.Memberships.Create;
 using Cohesio.IAM.Application.Tenant.Memberships.GetById;
+using Cohesio.IAM.Application.Tenant.Memberships.List;
 using Cohesio.IAM.Application.Tenant.Memberships.Reactivate;
 using Cohesio.IAM.Application.Tenant.Memberships.Revoke;
 using Cohesio.IAM.Application.Tenant.Memberships.Suspend;
@@ -41,6 +42,17 @@ public static class TenantMembershipEndpoints
         .RequireTenantPermission(TenantPermissionCatalog.MembersManage)
         .WithIdempotency(IdempotencyScope.Tenant, "tenant.memberships.create")
         .WithName("CreateTenantMembership");
+
+        group.MapGet("/", async (
+            [FromQuery] Guid? tenantId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListTenantMembershipsQuery(tenantId), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.MembersRead)
+        .WithName("ListTenantMemberships");
 
         group.MapGet("/{membershipId:guid}", async (
             Guid membershipId,

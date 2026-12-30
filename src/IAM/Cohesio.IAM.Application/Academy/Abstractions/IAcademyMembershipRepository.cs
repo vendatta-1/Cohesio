@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.IAM.Domain.Academy.Accounts;
@@ -10,5 +12,7 @@ public interface IAcademyMembershipRepository
 {
     Task<AcademyMembership?> GetByIdAsync(AcademyMembershipId id, CancellationToken cancellationToken = default);
     Task<AcademyMembership?> GetByAccountIdAsync(AcademyAccountId accountId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AcademyMembership>> ListByAcademyAsync(Guid academyId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AcademyMembership>>([]);
     Task AddAsync(AcademyMembership membership, CancellationToken cancellationToken = default);
 }

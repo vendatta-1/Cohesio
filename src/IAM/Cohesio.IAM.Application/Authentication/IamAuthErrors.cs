@@ -79,4 +79,12 @@ public static class IamAuthErrors
     /// <summary>Returns a 400 validation failure when an MFA enrollment confirmation code does not match the pending authenticator key.</summary>
     public static Error MfaEnrollmentInvalid() =>
         Error.Validation(IamAuthErrorCodes.MfaEnrollmentInvalid, "The authenticator verification code is invalid.");
+
+    /// <summary>Returns a 403 failure when an account has not confirmed its email address yet.</summary>
+    public static Error EmailNotVerified() =>
+        Error.Forbidden(IamAuthErrorCodes.EmailNotVerified, "Please confirm your email address before signing in. Check your inbox or request a new verification email.");
+
+    /// <summary>Returns a 403 failure when provisioning another account would exceed the Tenant's active Billing plan user limit.</summary>
+    public static Error PlanLimitExceeded(string detail) =>
+        Error.Forbidden(IamAuthErrorCodes.PlanLimitExceeded, detail);
 }

@@ -23,10 +23,41 @@
     <ProjectReference Include="..\..\BuildingBlocks\Cohesio.BuildingBlocks.Application\Cohesio.BuildingBlocks.Application.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Cohesio.BuildingBlocks.Infrastructure\Cohesio.BuildingBlocks.Infrastructure.csproj" />
     <ProjectReference Include="..\..\BuildingBlocks\Cohesio.BuildingBlocks.Presentation\Cohesio.BuildingBlocks.Presentation.csproj" />
+
     <ProjectReference Include="..\..\IAM\Cohesio.IAM.Domain\Cohesio.IAM.Domain.csproj" />
     <ProjectReference Include="..\..\IAM\Cohesio.IAM.Application\Cohesio.IAM.Application.csproj" />
     <ProjectReference Include="..\..\IAM\Cohesio.IAM.Infrastructure\Cohesio.IAM.Infrastructure.csproj" />
     <ProjectReference Include="..\..\IAM\Cohesio.IAM.Presentation\Cohesio.IAM.Presentation.csproj" />
+
+    <ProjectReference Include="..\..\Tenancy\Cohesio.Tenancy.Domain\Cohesio.Tenancy.Domain.csproj" />
+    <ProjectReference Include="..\..\Tenancy\Cohesio.Tenancy.Application\Cohesio.Tenancy.Application.csproj" />
+    <ProjectReference Include="..\..\Tenancy\Cohesio.Tenancy.Infrastructure\Cohesio.Tenancy.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Tenancy\Cohesio.Tenancy.Presentation\Cohesio.Tenancy.Presentation.csproj" />
+
+    <ProjectReference Include="..\..\Billing\Cohesio.Billing.Domain\Cohesio.Billing.Domain.csproj" />
+    <ProjectReference Include="..\..\Billing\Cohesio.Billing.Application\Cohesio.Billing.Application.csproj" />
+    <ProjectReference Include="..\..\Billing\Cohesio.Billing.Infrastructure\Cohesio.Billing.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Billing\Cohesio.Billing.Presentation\Cohesio.Billing.Presentation.csproj" />
+
+    <ProjectReference Include="..\..\People\Cohesio.People.Domain\Cohesio.People.Domain.csproj" />
+    <ProjectReference Include="..\..\People\Cohesio.People.Application\Cohesio.People.Application.csproj" />
+    <ProjectReference Include="..\..\People\Cohesio.People.Infrastructure\Cohesio.People.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\People\Cohesio.People.Presentation\Cohesio.People.Presentation.csproj" />
+
+    <ProjectReference Include="..\..\Catalog\Cohesio.Catalog.Domain\Cohesio.Catalog.Domain.csproj" />
+    <ProjectReference Include="..\..\Catalog\Cohesio.Catalog.Application\Cohesio.Catalog.Application.csproj" />
+    <ProjectReference Include="..\..\Catalog\Cohesio.Catalog.Infrastructure\Cohesio.Catalog.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Catalog\Cohesio.Catalog.Presentation\Cohesio.Catalog.Presentation.csproj" />
+
+    <ProjectReference Include="..\..\Offerings\Cohesio.Offerings.Domain\Cohesio.Offerings.Domain.csproj" />
+    <ProjectReference Include="..\..\Offerings\Cohesio.Offerings.Application\Cohesio.Offerings.Application.csproj" />
+    <ProjectReference Include="..\..\Offerings\Cohesio.Offerings.Infrastructure\Cohesio.Offerings.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Offerings\Cohesio.Offerings.Presentation\Cohesio.Offerings.Presentation.csproj" />
+
+    <ProjectReference Include="..\..\Learning\Cohesio.Learning.Domain\Cohesio.Learning.Domain.csproj" />
+    <ProjectReference Include="..\..\Learning\Cohesio.Learning.Application\Cohesio.Learning.Application.csproj" />
+    <ProjectReference Include="..\..\Learning\Cohesio.Learning.Infrastructure\Cohesio.Learning.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Learning\Cohesio.Learning.Presentation\Cohesio.Learning.Presentation.csproj" />
   </ItemGroup>
 
 </Project>

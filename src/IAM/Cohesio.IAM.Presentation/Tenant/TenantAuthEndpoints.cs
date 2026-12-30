@@ -190,6 +190,30 @@ public static class TenantAuthEndpoints
         .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
         .WithName("TenantResetPassword");
 
+        authGroup.MapPost("/email/verify", async (
+            [FromBody] VerifyTenantEmailCommand command,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(command, cancellationToken);
+            return result.ToNoContentOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
+        .WithName("TenantVerifyEmail");
+
+        authGroup.MapPost("/email/resend", async (
+            [FromBody] ResendTenantEmailVerificationCommand command,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(command, cancellationToken);
+            return result.ToNoContentOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
+        .WithName("TenantResendEmailVerification");
+
         var protectedAuth = authGroup.MapGroup(string.Empty)
             .RequireAuthorization(IamAuthorizationPolicies.TenantAuthenticated);
 

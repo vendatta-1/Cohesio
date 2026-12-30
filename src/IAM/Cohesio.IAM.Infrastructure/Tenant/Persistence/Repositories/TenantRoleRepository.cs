@@ -35,6 +35,16 @@ internal sealed class TenantRoleRepository(TenantIamDbContext dbContext) : ITena
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<TenantRole>> ListByTenantIdAsync(
+        Guid? tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var query = dbContext.Roles.AsNoTracking().Include(x => x.Permissions).AsQueryable();
+        if (tenantId.HasValue && tenantId.Value != Guid.Empty)
+            query = query.Where(x => x.TenantId == null || x.TenantId == tenantId.Value);
+        return await query.OrderBy(x => x.Name).ToListAsync(cancellationToken);
+    }
+
     public async Task AddAsync(TenantRole role, CancellationToken cancellationToken = default) =>
         await dbContext.Roles.AddAsync(role, cancellationToken);
 }

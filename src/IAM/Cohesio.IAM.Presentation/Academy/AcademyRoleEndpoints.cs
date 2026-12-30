@@ -4,10 +4,13 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
 using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
+using Cohesio.IAM.Application.Academy.Permissions;
 using Cohesio.IAM.Application.Academy.Roles;
 using Cohesio.IAM.Application.Academy.Roles.AddPermission;
 using Cohesio.IAM.Application.Academy.Roles.Create;
 using Cohesio.IAM.Application.Academy.Roles.GetById;
+using Cohesio.IAM.Application.Academy.Roles.List;
+using Cohesio.IAM.Application.Academy.Roles.RemovePermission;
 using Cohesio.IAM.Domain.Academy.Permissions;
 using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.IAM.Presentation.Shared;
@@ -41,6 +44,17 @@ public static class AcademyRoleEndpoints
         .WithIdempotency(IdempotencyScope.Academy, "academy.roles.create")
         .WithName("CreateAcademyRole");
 
+        group.MapGet("/", async (
+            Guid academyId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListAcademyRolesQuery(academyId), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.RolesRead)
+        .WithName("ListAcademyRoles");
+
         group.MapGet("/{roleId:guid}", async (
             Guid academyId,
             Guid roleId,
@@ -67,6 +81,31 @@ public static class AcademyRoleEndpoints
         })
         .RequireAcademyPermission(AcademyPermissionCatalog.RolesPermissionsManage)
         .WithName("AddPermissionToAcademyRole");
+
+        group.MapDelete("/{roleId:guid}/permissions/{permissionId:guid}", async (
+            Guid academyId,
+            Guid roleId,
+            Guid permissionId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new RemovePermissionFromAcademyRoleCommand(academyId, roleId, permissionId), cancellationToken);
+            return result.ToNoContentOrProblem();
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.RolesPermissionsManage)
+        .WithName("RemovePermissionFromAcademyRole");
+
+        academyGroup.MapGet("/academies/{academyId:guid}/permissions", async (
+            Guid academyId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListAcademyPermissionsQuery(academyId), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.RolesRead)
+        .WithTags("Academy IAM - Permissions")
+        .WithName("ListAcademyPermissions");
 
         return group;
     }

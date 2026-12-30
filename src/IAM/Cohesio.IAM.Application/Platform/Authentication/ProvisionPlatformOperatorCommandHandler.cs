@@ -32,6 +32,7 @@ public sealed class ProvisionPlatformOperatorCommandHandler(
             request.InitialPassword,
             request.ActivateImmediately,
             actorResult.Value,
+            request.RequireEmailConfirmation,
             cancellationToken);
     }
 }

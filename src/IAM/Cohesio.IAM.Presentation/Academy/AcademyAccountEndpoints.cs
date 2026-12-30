@@ -9,6 +9,7 @@ using Cohesio.IAM.Application.Academy.Accounts.Activate;
 using Cohesio.IAM.Application.Academy.Accounts.Create;
 using Cohesio.IAM.Application.Academy.Accounts.Deactivate;
 using Cohesio.IAM.Application.Academy.Accounts.GetById;
+using Cohesio.IAM.Application.Academy.Accounts.List;
 using Cohesio.IAM.Application.Academy.Accounts.Reactivate;
 using Cohesio.IAM.Application.Academy.Accounts.Suspend;
 using Cohesio.IAM.Application.Academy.Authentication;
@@ -56,6 +57,17 @@ public static class AcademyAccountEndpoints
         .RequireAcademyPermission(AcademyPermissionCatalog.AccountsUpdate)
         .WithIdempotency(IdempotencyScope.Academy, "academy.accounts.provision")
         .WithName("ProvisionAcademyAccount");
+
+        group.MapGet("/", async (
+            Guid academyId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListAcademyAccountsQuery(academyId), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(AcademyPermissionCatalog.AccountsRead)
+        .WithName("ListAcademyAccounts");
 
         group.MapGet("/{accountId:guid}", async (
             Guid academyId,

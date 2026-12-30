@@ -138,6 +138,19 @@ public static class AcademyAuthEndpoints
         .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
         .WithName("AcademyVerifyEmail");
 
+        authGroup.MapPost("/email/resend", async (
+            Guid academyId,
+            [FromBody] ResendAcademyEmailVerificationCommand command,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(command with { AcademyId = academyId }, cancellationToken);
+            return result.ToNoContentOrProblem();
+        })
+        .AllowAnonymous()
+        .RequireRateLimiting(IamRateLimitPolicies.PasswordRecovery)
+        .WithName("AcademyResendEmailVerification");
+
         authGroup.MapPost("/mfa/verify", async (
             Guid academyId,
             [FromBody] VerifyAcademyMfaCommand command,

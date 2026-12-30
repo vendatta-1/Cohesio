@@ -1,4 +1,5 @@
 using System;
+using Cohesio.BuildingBlocks.Application.Abstractions.Tenancy;
 using Cohesio.IAM.Infrastructure.Academy.Persistence;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Configuration;
@@ -12,16 +13,21 @@ namespace Cohesio.Api.Providers;
 /// </summary>
 public sealed class ConfigurationAcademyConnectionStringProvider(
     IConfiguration configuration,
-    IHttpContextAccessor httpContextAccessor) : IAcademyConnectionStringProvider
+    IHttpContextAccessor httpContextAccessor)
+    : IAcademyConnectionStringProvider, IAcademyDatabaseResolver
 {
     /// <inheritdoc />
-    public string GetRequiredConnectionString()
-    {
-        var routeAcademyId = httpContextAccessor.HttpContext?.Request.RouteValues["academyId"]?.ToString();
+    public string GetRequiredConnectionString() => GetRequiredConnectionString(academyId: null);
 
-        if (!string.IsNullOrWhiteSpace(routeAcademyId))
+    /// <inheritdoc />
+    public string GetRequiredConnectionString(Guid? academyId)
+    {
+        var resolvedId = academyId?.ToString()
+            ?? httpContextAccessor.HttpContext?.Request.RouteValues["academyId"]?.ToString();
+
+        if (!string.IsNullOrWhiteSpace(resolvedId))
         {
-            var dedicated = configuration[$"AcademyDatabases:{routeAcademyId}"];
+            var dedicated = configuration[$"AcademyDatabases:{resolvedId}"];
             if (!string.IsNullOrWhiteSpace(dedicated))
                 return dedicated;
         }

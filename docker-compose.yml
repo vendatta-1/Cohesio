@@ -78,6 +78,7 @@ services:
       Cohesio__Email__Host: mailpit
       Cohesio__Email__Port: "1025"
       Cohesio__Email__UseSsl: "false"
+      Cohesio__Iam__Email__FrontendBaseUrl: ${COHESIO_FRONTEND_URL:-http://localhost:5173}
       Cohesio__Iam__Authentication__Platform__SigningKey: ${COHESIO_PLATFORM_JWT_KEY:-DEV_ONLY_PLATFORM_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!}
       Cohesio__Iam__Authentication__Tenant__SigningKey: ${COHESIO_TENANT_JWT_KEY:-DEV_ONLY_TENANT_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!!}
       Cohesio__Iam__Authentication__Academy__SigningKey: ${COHESIO_ACADEMY_JWT_KEY:-DEV_ONLY_ACADEMY_JWT_SIGNING_KEY_REPLACE_VIA_USER_SECRETS_32B!!}

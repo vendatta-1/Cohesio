@@ -14,6 +14,19 @@ public static class AuditingModelBuilderExtensions
         where TEntity : BaseEntity<TId>
         where TId : struct, IStronglyTypedId
     {
+        ConfigureAuditMetadataInternal(builder);
+    }
+
+    /// <summary>Configures standard Cohesio UTC audit columns for any <see cref="IAuditableEntity"/>.</summary>
+    public static void ConfigureAuditMetadata<TEntity>(this EntityTypeBuilder<TEntity> builder)
+        where TEntity : class, IAuditableEntity
+    {
+        ConfigureAuditMetadataInternal(builder);
+    }
+
+    private static void ConfigureAuditMetadataInternal<TEntity>(EntityTypeBuilder<TEntity> builder)
+        where TEntity : class, IAuditableEntity
+    {
         ArgumentNullException.ThrowIfNull(builder);
 
         builder.Property(entity => entity.CreatedAtUtc)

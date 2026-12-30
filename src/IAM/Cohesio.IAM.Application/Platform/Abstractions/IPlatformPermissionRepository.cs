@@ -12,5 +12,7 @@ public interface IPlatformPermissionRepository
     Task<IReadOnlyList<PlatformPermission>> GetByIdsAsync(
         IReadOnlyCollection<PlatformPermissionId> ids,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<PlatformPermission>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<PlatformPermission>>([]);
     Task AddAsync(PlatformPermission permission, CancellationToken cancellationToken = default);
 }

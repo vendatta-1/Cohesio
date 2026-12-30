@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using Cohesio.BuildingBlocks.Application.Results;
 using Cohesio.BuildingBlocks.Presentation.Results;
-using Cohesio.IAM.Application;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Application.Platform.Errors;
 using Cohesio.IAM.Domain.Academy.Permissions;
@@ -10,12 +9,15 @@ using Cohesio.IAM.Domain.Platform.Permissions;
 using Cohesio.IAM.Domain.Tenant.Permissions;
 using Cohesio.IAM.Presentation;
 using Cohesio.IAM.Presentation.Authentication;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace Cohesio.IAM.Presentation.Tests;
 
@@ -47,7 +49,12 @@ public sealed class IamPresentationTests
     public void MapIamEndpoints_registers_platform_tenant_and_academy_management_and_auth_routes_with_policies()
     {
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddIamApplication();
+        builder.Host.UseDefaultServiceProvider(options =>
+        {
+            options.ValidateScopes = true;
+            options.ValidateOnBuild = true;
+        });
+        builder.Services.AddSingleton<ISender, NoOpSender>();
         using var app = builder.Build();
 
         app.MapIamEndpoints();

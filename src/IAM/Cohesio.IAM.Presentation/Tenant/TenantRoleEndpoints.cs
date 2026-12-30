@@ -4,11 +4,13 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
 using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
+using Cohesio.IAM.Application.Tenant.Permissions;
 using Cohesio.IAM.Application.Tenant.Roles;
 using Cohesio.IAM.Application.Tenant.Roles.AddPermission;
 using Cohesio.IAM.Application.Tenant.Roles.Create;
 using Cohesio.IAM.Application.Tenant.Roles.Deactivate;
 using Cohesio.IAM.Application.Tenant.Roles.GetById;
+using Cohesio.IAM.Application.Tenant.Roles.List;
 using Cohesio.IAM.Application.Tenant.Roles.RemovePermission;
 using Cohesio.IAM.Domain.Tenant.Permissions;
 using Cohesio.IAM.Presentation.Authorization;
@@ -40,6 +42,17 @@ public static class TenantRoleEndpoints
         .RequireTenantPermission(TenantPermissionCatalog.RolesManage)
         .WithIdempotency(IdempotencyScope.Tenant, "tenant.roles.create")
         .WithName("CreateTenantRole");
+
+        group.MapGet("/", async (
+            [FromQuery] Guid? tenantId,
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListTenantRolesQuery(tenantId), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesRead)
+        .WithName("ListTenantRoles");
 
         group.MapGet("/{roleId:guid}", async (
             Guid roleId,
@@ -86,6 +99,17 @@ public static class TenantRoleEndpoints
         })
         .RequireTenantPermission(TenantPermissionCatalog.RolesManage)
         .WithName("DeactivateTenantRole");
+
+        tenantGroup.MapGet("/permissions", async (
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListTenantPermissionsQuery(), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequireTenantPermission(TenantPermissionCatalog.RolesRead)
+        .WithTags("Tenant IAM - Permissions")
+        .WithName("ListTenantPermissions");
 
         return group;
     }

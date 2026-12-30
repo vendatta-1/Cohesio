@@ -5,6 +5,7 @@ using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
 using Cohesio.BuildingBlocks.Application.Abstractions.Pagination;
 using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
+using Cohesio.IAM.Application.Platform.Permissions;
 using Cohesio.IAM.Application.Platform.Roles;
 using Cohesio.IAM.Application.Platform.Roles.AddPermission;
 using Cohesio.IAM.Application.Platform.Roles.Create;
@@ -119,6 +120,17 @@ public static class PlatformRoleEndpoints
         })
         .RequirePlatformPermission(PlatformPermissionCatalog.RolesUpdate)
         .WithName("ReactivatePlatformRole");
+
+        platformGroup.MapGet("/permissions", async (
+            [FromServices] ISender sender,
+            CancellationToken cancellationToken) =>
+        {
+            var result = await sender.Send(new ListPlatformPermissionsQuery(), cancellationToken);
+            return result.ToOkOrProblem();
+        })
+        .RequirePlatformPermission(PlatformPermissionCatalog.RolesView)
+        .WithTags("Platform IAM - Permissions")
+        .WithName("ListPlatformPermissions");
 
         return group;
     }

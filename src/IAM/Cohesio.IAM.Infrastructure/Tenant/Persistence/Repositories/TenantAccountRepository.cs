@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.IAM.Application.Tenant.Abstractions;
@@ -20,6 +22,9 @@ internal sealed class TenantAccountRepository(TenantIamDbContext dbContext) : IT
         TenantIdentityUserId identityUserId,
         CancellationToken cancellationToken = default) =>
         dbContext.Accounts.AnyAsync(x => x.IdentityUserId == identityUserId, cancellationToken);
+
+    public async Task<IReadOnlyList<TenantAccount>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        await dbContext.Accounts.AsNoTracking().OrderByDescending(x => x.CreatedAtUtc).ToListAsync(cancellationToken);
 
     public async Task AddAsync(TenantAccount account, CancellationToken cancellationToken = default) =>
         await dbContext.Accounts.AddAsync(account, cancellationToken);

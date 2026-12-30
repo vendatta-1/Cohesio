@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -13,5 +14,7 @@ public interface IAcademyRoleRepository
     Task<IReadOnlyList<AcademyRole>> GetByIdsAsync(
         IReadOnlyCollection<AcademyRoleId> ids,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AcademyRole>> ListByAcademyAsync(Guid academyId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AcademyRole>>([]);
     Task AddAsync(AcademyRole role, CancellationToken cancellationToken = default);
 }

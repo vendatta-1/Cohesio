@@ -14,7 +14,6 @@ public sealed record AcademyMembershipDto(
     DateTimeOffset? SuspendedAtUtc,
     DateTimeOffset? RevokedAtUtc)
 {
-    /// <summary>Maps an <see cref="AcademyMembership"/> domain entity to its presentation DTO.</summary>
     public static AcademyMembershipDto FromEntity(AcademyMembership entity) =>
         new(
             entity.Id.Value,

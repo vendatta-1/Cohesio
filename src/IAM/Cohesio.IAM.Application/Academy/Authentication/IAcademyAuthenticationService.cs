@@ -184,6 +184,15 @@ public interface IAcademyAuthenticationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Re-issues a single-use email confirmation token for an unconfirmed Academy Account with anti-enumeration semantics.
+    /// </summary>
+    Task<Result> ResendEmailVerificationAsync(
+        Guid academyId,
+        string email,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success());
+
+    /// <summary>
     /// Atomically provisions a new <c>AcademyIdentityUser</c>, <c>AcademyAccount</c>, and <c>AcademyMembership</c>.
     /// </summary>
     Task<Result<Guid>> ProvisionAccountAsync(
@@ -193,5 +202,6 @@ public interface IAcademyAuthenticationService
         string initialPassword,
         bool activateImmediately,
         ActorReference actor,
+        bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default);
 }

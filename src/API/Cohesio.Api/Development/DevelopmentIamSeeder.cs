@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Time;
 using Cohesio.BuildingBlocks.Domain.Enums;
 using Cohesio.BuildingBlocks.Domain.Identifiers;
+using Cohesio.Catalog.Domain;
 using Cohesio.IAM.Application.Academy.Abstractions;
 using Cohesio.IAM.Application.Academy.Authentication;
 using Cohesio.IAM.Application.Platform.Abstractions;
@@ -19,6 +20,9 @@ using Cohesio.IAM.Domain.Academy.Permissions;
 using Cohesio.IAM.Domain.Academy.RoleAssignments;
 using Cohesio.IAM.Domain.Academy.Roles;
 using Cohesio.IAM.Domain.Academy.Scopes;
+using Cohesio.Learning.Domain;
+using Cohesio.Offerings.Domain;
+using Cohesio.People.Domain;
 using Cohesio.IAM.Domain.Platform.Operators;
 using Cohesio.IAM.Domain.Platform.Permissions;
 using Cohesio.IAM.Domain.Platform.RoleAssignments;
@@ -167,6 +171,7 @@ public sealed class DevelopmentIamSeeder
                 options.PlatformAdminPassword,
                 activateImmediately: true,
                 systemActor,
+                requireEmailConfirmation: false,
                 cancellationToken);
 
             if (provisionResult.IsFailure)
@@ -288,6 +293,7 @@ public sealed class DevelopmentIamSeeder
                 initialTenantId: options.DefaultTenantId,
                 activateImmediately: true,
                 platformSystemActor,
+                requireEmailConfirmation: false,
                 cancellationToken);
 
             if (provisionResult.IsFailure)
@@ -373,22 +379,34 @@ public sealed class DevelopmentIamSeeder
         var existingPermissions = await dbContext.Permissions.ToListAsync(cancellationToken);
         var permissionByCode = existingPermissions.ToDictionary(p => p.Code.Value, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var (name, code) in GetCatalogConstants(typeof(AcademyPermissionCatalog)))
+        var academyCatalogs = new (Type CatalogType, string ModuleName)[]
         {
-            if (permissionByCode.ContainsKey(code))
-                continue;
+            (typeof(AcademyPermissionCatalog), "iam"),
+            (typeof(PeoplePermissionCatalog), "people"),
+            (typeof(CatalogPermissionCatalog), "catalog"),
+            (typeof(OfferingsPermissionCatalog), "offerings"),
+            (typeof(LearningPermissionCatalog), "learning")
+        };
 
-            var permission = AcademyPermission.Create(
-                AcademyPermissionId.New(),
-                new AcademyPermissionCode(code),
-                name,
-                $"Academy capability '{code}'.",
-                module: "iam",
-                now,
-                academySystemActor);
+        foreach (var (catalogType, moduleName) in academyCatalogs)
+        {
+            foreach (var (name, code) in GetCatalogConstants(catalogType))
+            {
+                if (permissionByCode.ContainsKey(code))
+                    continue;
 
-            dbContext.Permissions.Add(permission);
-            permissionByCode[code] = permission;
+                var permission = AcademyPermission.Create(
+                    AcademyPermissionId.New(),
+                    new AcademyPermissionCode(code),
+                    name,
+                    $"Academy capability '{code}'.",
+                    module: moduleName,
+                    now,
+                    academySystemActor);
+
+                dbContext.Permissions.Add(permission);
+                permissionByCode[code] = permission;
+            }
         }
 
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -434,6 +452,7 @@ public sealed class DevelopmentIamSeeder
                 options.AcademyAdminPassword,
                 activateImmediately: true,
                 academySystemActor,
+                requireEmailConfirmation: false,
                 cancellationToken);
 
             if (provisionResult.IsFailure)

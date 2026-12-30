@@ -131,6 +131,24 @@ public interface IPlatformAuthenticationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Verifies a Platform Operator's email address using a single-use Identity confirmation token
+    /// and activates a pending operator when eligible.
+    /// </summary>
+    Task<Result> VerifyEmailAsync(
+        string email,
+        string token,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure(IamAuthErrors.EmailVerificationInvalid()));
+
+    /// <summary>
+    /// Re-issues a single-use email confirmation token for an unconfirmed Platform Operator with anti-enumeration semantics.
+    /// </summary>
+    Task<Result> ResendEmailVerificationAsync(
+        string email,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success());
+
+    /// <summary>
     /// Atomically provisions a new <c>PlatformIdentityUser</c> with hashed credentials and a linked
     /// <c>PlatformOperator</c> domain aggregate.
     /// </summary>
@@ -140,5 +158,6 @@ public interface IPlatformAuthenticationService
         string initialPassword,
         bool activateImmediately,
         ActorReference actor,
+        bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default);
 }

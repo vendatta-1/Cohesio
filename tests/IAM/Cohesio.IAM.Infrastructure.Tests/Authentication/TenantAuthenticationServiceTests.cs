@@ -167,6 +167,7 @@ public sealed class TenantAuthenticationServiceTests
         var (provider, _) = BuildHost();
         using var scope = provider.CreateScope();
 
+        var dispatcher = (CapturingAuthNotificationDispatcher)scope.ServiceProvider.GetRequiredService<IAuthNotificationDispatcher>();
         var auth = scope.ServiceProvider.GetRequiredService<ITenantAuthenticationService>();
         var tenantId = Guid.NewGuid();
         var platformActor = new ActorReference(Guid.NewGuid(), ActorType.Human, IdentityContext.Platform);
@@ -180,6 +181,15 @@ public sealed class TenantAuthenticationServiceTests
             platformActor);
 
         Assert.True(provisioned.IsSuccess);
+        Assert.Single(dispatcher.Messages);
+        Assert.Equal(AuthNotificationType.EmailVerification, dispatcher.Messages[0].Type);
+
+        var preVerify = await auth.SignInAsync("owner@acme.io", "TenantProv!2026", tenantId, "Browser", "127.0.0.1");
+        Assert.True(preVerify.IsFailure);
+        Assert.Equal(IamAuthErrorCodes.EmailNotVerified.Value, preVerify.Error.Code);
+
+        var verify = await auth.VerifyEmailAsync("owner@acme.io", dispatcher.Messages[0].Token!);
+        Assert.True(verify.IsSuccess);
 
         var signIn = await auth.SignInAsync("owner@acme.io", "TenantProv!2026", tenantId, "Browser", "127.0.0.1");
         Assert.True(signIn.IsSuccess);

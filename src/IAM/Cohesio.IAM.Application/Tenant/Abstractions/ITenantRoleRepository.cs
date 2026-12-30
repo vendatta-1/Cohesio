@@ -13,5 +13,7 @@ public interface ITenantRoleRepository
     Task<IReadOnlyList<TenantRole>> GetByIdsAsync(
         IReadOnlyCollection<TenantRoleId> ids,
         CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<TenantRole>> ListByTenantIdAsync(Guid? tenantId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<TenantRole>>([]);
     Task AddAsync(TenantRole role, CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\BuildingBlocks\Cohesio.BuildingBlocks.Presentation\Cohesio.BuildingBlocks.Presentation.csproj" />
+    <ProjectReference Include="..\..\IAM\Cohesio.IAM.Domain\Cohesio.IAM.Domain.csproj" />
+    <ProjectReference Include="..\..\IAM\Cohesio.IAM.Presentation\Cohesio.IAM.Presentation.csproj" />
+    <ProjectReference Include="..\Cohesio.Billing.Application\Cohesio.Billing.Application.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -11,14 +11,16 @@ namespace Cohesio.IAM.Application.Platform.Authentication;
 /// <param name="Email">Unique operator email address.</param>
 /// <param name="DisplayName">Human-readable operator display name.</param>
 /// <param name="InitialPassword">Initial password meeting Platform complexity rules (≥12 chars).</param>
-/// <param name="ActivateImmediately">Whether to activate the operator immediately upon provisioning.</param>
+/// <param name="ActivateImmediately">Whether to activate the operator immediately upon provisioning (when email confirmation is not required).</param>
+/// <param name="RequireEmailConfirmation">When <c>true</c>, creates the operator as PendingActivation and queues a welcome verification email.</param>
 public sealed record ProvisionPlatformOperatorCommand(
     string Email,
     string DisplayName,
     string InitialPassword,
-    bool ActivateImmediately = true) : ICommand<Guid>
+    bool ActivateImmediately = true,
+    bool RequireEmailConfirmation = true) : ICommand<Guid>
 {
     /// <summary>Returns a redacted representation safe for logs and diagnostics.</summary>
     public override string ToString() =>
-        $"{nameof(ProvisionPlatformOperatorCommand)} {{ Email = {Email}, DisplayName = {DisplayName}, InitialPassword = [REDACTED], ActivateImmediately = {ActivateImmediately} }}";
+        $"{nameof(ProvisionPlatformOperatorCommand)} {{ Email = {Email}, DisplayName = {DisplayName}, InitialPassword = [REDACTED], ActivateImmediately = {ActivateImmediately}, RequireEmailConfirmation = {RequireEmailConfirmation} }}";
 }

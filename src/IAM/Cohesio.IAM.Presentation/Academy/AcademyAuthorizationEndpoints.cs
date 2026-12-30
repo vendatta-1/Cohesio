@@ -27,7 +27,7 @@ public static class AcademyAuthorizationEndpoints
         group.MapPost("/evaluate", async (
             Guid academyId,
             [FromBody] EvaluateAcademyAuthorizationHttpRequest request,
-            IAcademyAuthorizationService authorizationService,
+            [FromServices] IAcademyAuthorizationService authorizationService,
             CancellationToken cancellationToken) =>
         {
             try

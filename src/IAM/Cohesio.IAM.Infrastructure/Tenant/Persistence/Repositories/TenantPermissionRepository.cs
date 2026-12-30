@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.IAM.Application.Tenant.Abstractions;
@@ -13,6 +15,9 @@ internal sealed class TenantPermissionRepository(TenantIamDbContext dbContext) :
 
     public Task<TenantPermission?> GetByCodeAsync(TenantPermissionCode code, CancellationToken cancellationToken = default) =>
         dbContext.Permissions.SingleOrDefaultAsync(x => x.Code == code, cancellationToken);
+
+    public async Task<IReadOnlyList<TenantPermission>> ListAllAsync(CancellationToken cancellationToken = default) =>
+        await dbContext.Permissions.AsNoTracking().OrderBy(x => x.Category).ThenBy(x => x.Name).ToListAsync(cancellationToken);
 
     public async Task AddAsync(TenantPermission permission, CancellationToken cancellationToken = default) =>
         await dbContext.Permissions.AddAsync(permission, cancellationToken);

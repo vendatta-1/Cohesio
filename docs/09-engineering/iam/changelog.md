@@ -7,6 +7,72 @@ All notable changes to the **IAM module** (`src/IAM/Cohesio.IAM.*`) — includin
 
 ---
 
+## v1.7 — 2026-12-30
+
+- **Status:** Verified
+- **Triggered By:** Mandatory Email Confirmation & Welcome Emails + Plan User-Seat Quota Enforcement
+- **Verification:** `Cohesio.IAM.*.Tests`, `Cohesio.Billing.*.Tests`, `Cohesio.Tenancy.*.Tests`, `Cohesio.Api` build, and `frontend/` Vite build — **0 errors**
+
+### Added — Mandatory Email Confirmation & Welcome Verification Emails Across All 3 IAM Planes (`Application` + `Infrastructure` + `Presentation`)
+- **What:**
+  - Added `RequireEmailConfirmation = true` to `ProvisionPlatformOperatorCommand`, `ProvisionTenantAccountCommand`, and `ProvisionAcademyAccountCommand` (while `DevelopmentIamSeeder` explicitly passes `requireEmailConfirmation: false` for local Day-0 admin accounts).
+  - Enforced `user.EmailConfirmed` during sign-in across Platform, Tenant, and Academy IAM (`IamAuthErrors.EmailNotVerified()`, HTTP `403`).
+  - Added `VerifyPlatformEmailCommand`, `ResendPlatformEmailVerificationCommand`, `VerifyTenantEmailCommand`, `ResendTenantEmailVerificationCommand`, and `ResendAcademyEmailVerificationCommand` + handlers and rate-limited anonymous endpoints:
+    - Platform: `POST /api/platform/v1/auth/email/verify`, `POST /api/platform/v1/auth/email/resend`
+    - Tenant: `POST /api/v1/tenant-iam/auth/email/verify`, `POST /api/v1/tenant-iam/auth/email/resend`
+    - Academy: `POST /api/v1/academy/iam/academies/{academyId}/auth/email/resend` (alongside existing `/email/verify`)
+  - Updated `AuthEmailTemplateRenderer` to send a welcome + confirmation email with a direct link to `{FrontendBaseUrl}/verify-email?context=...&email=...&token=...` (routed to Mailpit at `http://localhost:8025` locally).
+- **Why:** Ensure every newly created user confirms email ownership via Outbox-backed transactional email before signing in.
+
+### Added — Commercial Plan User-Quota Enforcement (`Infrastructure`)
+- **What:** Injected optional `ITenantEntitlementChecker` (and `IAcademyTenantLookup` for Academy IAM) into `TenantAuthenticationService` and `AcademyAuthenticationService` so account provisioning and student registration check `MaxUsers` before creating accounts (`IamAuthErrors.PlanLimitExceeded`).
+- **Why:** Enforce commercial subscription seat limits cleanly across module boundaries without coupling IAM to Billing tables.
+
+### Fixed — Frontend 1-Based Domain Enum Status Mapping (`frontend/`)
+- **What:** Replaced the single 0-based `STATUS_LABELS` map with typed 1-based maps (`ACCOUNT_STATUS_LABELS`, `ACADEMY_ACCOUNT_STATUS_LABELS`, `MEMBERSHIP_STATUS_LABELS`, `ASSIGNMENT_STATUS_LABELS`, `ROLE_STATUS_LABELS`) and `resolveStatusLabel(...)`.
+- **Why:** Eliminate false "Suspended" badges on newly created `Active` (`2`) accounts and align role/membership/assignment lifecycle actions with exact C# enum values.
+
+---
+
+## v1.6 — 2026-12-30
+
+- **Status:** Verified
+- **Triggered By:** Production React IAM Governance Console & Read-List Endpoint Completion
+- **Verification:** `Cohesio.IAM.*.Tests` — **40 passed, 0 failed** · `Cohesio.slnx` full build — **0 errors** · `frontend` Vite production build — **0 errors** · **0 multi-type `.cs` files**
+
+### Added — Complete IAM Directory & Permission Catalog Read-List Endpoints (`Application` + `Infrastructure` + `Presentation`)
+- **What:** Added 9 single-type CQRS read-list queries/handlers/DTOs + `RemovePermissionFromAcademyRoleCommand` and exposed 10 thin `[FromServices] ISender` Minimal API endpoints across Platform, Tenant, and Academy IAM:
+  - Platform: `GET /api/platform/v1/permissions`
+  - Tenant: `GET /api/v1/tenant-iam/accounts`, `GET /api/v1/tenant-iam/memberships`, `GET /api/v1/tenant-iam/roles`, `GET /api/v1/tenant-iam/permissions`
+  - Academy: `GET /api/v1/academy/iam/academies/{academyId}/accounts`, `GET .../memberships`, `GET .../roles`, `GET .../permissions`, `DELETE .../roles/{roleId}/permissions/{permissionId}`
+- **Why:** Eliminate manual GUID entry in administrative UIs and achieve full feature parity across all three identity planes (including revoking permissions from Academy roles).
+- **How:** Added C# default-implemented `List*Async` methods on 9 IAM repository interfaces (preserving compatibility with existing test fakes) and implemented real EF Core queries in all 9 repositories.
+
+### Added — Production IAM Governance Console (`frontend/`)
+- **What:** Built a standalone, component-based IAM-only React 19 + Vite + Redux Toolkit + Axios + Bootstrap 5 + Bootstrap Icons + React Router v7 application under `frontend/` covering all three IAM planes (`Platform IAM`, `Tenant IAM`, `Academy IAM`):
+  - Split-screen Auth Portal (`Sign In`, `TOTP MFA` challenge, `Forgot/Reset Password`, `Academy Student Registration & Email Verification`, live `/health` indicator).
+  - Security Overview Dashboard with live KPIs and decoded read-only JWT Claims Inspector.
+  - Identities & Memberships directory with live search/status filters, `ProvisionUserModal` (context-aware password strength meter), and `UserDetailDrawer` (account lifecycle, membership lifecycle/creation, live role assignments + inline assign/revoke with confirmation modals).
+  - Master-detail Roles & Interactive Permission Matrix Studio (`CreateRoleModal`, role lifecycle toggle, live grouped Bootstrap switches mutating database permissions).
+  - Scoped Access Control & Time-Bounded Delegations wizard (dropdown-driven role assignments with optional expiration & branch/academy/tenant scopes, plus delegation creation/revocation).
+  - Live fail-closed Authorization Policy Simulator (`POST .../authorization/evaluate`) with server verdict and evaluation trace.
+  - Account Security center (TOTP MFA Enrollment/Confirm/Recovery Codes/Disable wizard, Change Password with strength validation, and Active Sessions manager with User-Agent parsing, instant Redis revocation, and Sign Out All Devices).
+- **Why:** Provide a real, production-grade administrative interface for governing Cohesio's three isolated IAM planes without exposing tokens to `localStorage` (in-memory Bearer JWT + `HttpOnly; SameSite=Strict` refresh cookie + single-flight silent 401 refresh + `Idempotency-Key` headers).
+
+---
+
+## v1.5.1 — 2026-12-30
+
+- **Status:** Verified
+- **Triggered By:** Presentation Test Strict DI Validation Audit
+- **Verification:** `Cohesio.IAM.Presentation.Tests` — **3 passed, 0 failed** under `ValidateScopes = true` & `ValidateOnBuild = true`
+
+### Fixed — Explicit `[FromServices]` on IAM Authorization Endpoints (`Presentation` + `Presentation.Tests`)
+- **What:** Added explicit `[FromServices]` attributes to `authorizationService` parameters in `PlatformAuthorizationEndpoints`, `TenantAuthorizationEndpoints`, and `AcademyAuthorizationEndpoints`, and refactored `IamPresentationTests` to register a dedicated `NoOpSender : ISender` stub under `ValidateScopes = true` & `ValidateOnBuild = true` instead of calling `AddIamApplication()`.
+- **Why:** Eliminate hidden coupling between Presentation route tests and Application handler / Infrastructure registrations, and prevent Minimal API parameter inference failures when endpoints are mapped without Application DI registration.
+
+---
+
 ## v1.5 — 2026-12-30
 
 - **Status:** Under Review
