@@ -204,4 +204,28 @@ public interface IAcademyAuthenticationService
         ActorReference actor,
         bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ensures the Academy's permission catalog and protected <c>academy_admin</c> role exist,
+    /// provisions an Academy administrator account with membership, assigns <c>academy_admin</c>
+    /// scoped to the Academy, and optionally dispatches an email verification notification.
+    /// </summary>
+    Task<Result<Guid>> BootstrapAdministratorAsync(
+        Guid academyId,
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference initiator,
+        bool requireEmailConfirmation = true,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure<Guid>(IamAuthErrors.InvalidCredentials()));
+
+    /// <summary>
+    /// Lists active administrators holding the protected <c>academy_admin</c> role in <paramref name="academyId"/>.
+    /// </summary>
+    Task<Result<IReadOnlyList<AcademyAdministratorDto>>> ListAdministratorsAsync(
+        Guid academyId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success<IReadOnlyList<AcademyAdministratorDto>>(Array.Empty<AcademyAdministratorDto>()));
 }

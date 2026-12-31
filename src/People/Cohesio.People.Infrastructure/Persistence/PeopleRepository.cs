@@ -41,4 +41,13 @@ public sealed class PeopleRepository(PeopleDbContext db) : IPeopleRepository
 
     public Task AddInstructorProfileAsync(InstructorProfile profile, CancellationToken ct = default) =>
         db.InstructorProfiles.AddAsync(profile, ct).AsTask();
+
+    public async Task<IReadOnlyList<StudentProfile>> ListStudentProfilesAsync(Guid academyId, CancellationToken ct = default) =>
+        await db.StudentProfiles.AsNoTracking().Where(x => x.AcademyId == academyId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<InstructorProfile>> ListInstructorProfilesAsync(Guid academyId, CancellationToken ct = default) =>
+        await db.InstructorProfiles.AsNoTracking().Where(x => x.AcademyId == academyId).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<PersonAccountAssociation>> ListActiveAssociationsAsync(Guid academyId, CancellationToken ct = default) =>
+        await db.PersonAccountAssociations.AsNoTracking().Where(x => x.AcademyId == academyId && x.IsActive).ToListAsync(ct);
 }

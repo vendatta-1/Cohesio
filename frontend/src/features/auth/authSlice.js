@@ -1,8 +1,30 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { iamApi } from '../../api/iamApi';
 import { extractApiError } from '../../api/axiosClient';
-import { DEFAULT_IDS } from '../../constants/iamConstants';
 import { pushToast } from '../ui/uiSlice';
+
+// Only non-sensitive public academy discovery hint is persisted in sessionStorage (NEVER tokens).
+function readStoredAcademy() {
+  try {
+    return {
+      academyId: sessionStorage.getItem('coh_academy_id') || '',
+      academyName: sessionStorage.getItem('coh_academy_name') || '',
+    };
+  } catch {
+    return { academyId: '', academyName: '' };
+  }
+}
+
+function writeStoredAcademy(id, name) {
+  try {
+    if (id) sessionStorage.setItem('coh_academy_id', id);
+    else sessionStorage.removeItem('coh_academy_id');
+    if (name) sessionStorage.setItem('coh_academy_name', name);
+    else sessionStorage.removeItem('coh_academy_name');
+  } catch {
+    // Ignore storage unavailability
+  }
+}
 
 export const signInThunk = createAsyncThunk(
   'auth/signIn',
@@ -11,7 +33,6 @@ export const signInThunk = createAsyncThunk(
       const res = await iamApi.signIn({ context, email, password, tenantId, academyId, useCookie });
       const outcome = res.data;
 
-      // MFA Challenge required (AuthStatus.MfaRequired === 1)
       if (outcome?.mfaChallengeId && !outcome?.tokens?.accessToken) {
         return {
           mfaRequired: true,
@@ -35,8 +56,8 @@ export const signInThunk = createAsyncThunk(
       return {
         mfaRequired: false,
         context,
-        tenantId,
-        academyId,
+        tenantId: context === 'tenant' ? outcome.contextId || tenantId : tenantId,
+        academyId: context === 'academy' ? outcome.contextId || academyId : academyId,
         useCookie,
         accessToken: outcome.tokens.accessToken,
         refreshToken: outcome.tokens.refreshToken || '',
@@ -114,8 +135,8 @@ export const signOutThunk = createAsyncThunk(
         variant: 'info',
         title: 'Signed out',
         message: revokeAllSessions
-          ? 'All active sessions revoked in PostgreSQL & Redis.'
-          : 'Your current session has been revoked.',
+          ? 'All active device sessions have been revoked.'
+          : 'Your current session has been ended securely.',
       })
     );
     return true;
@@ -142,10 +163,13 @@ export const changePasswordThunk = createAsyncThunk(
   }
 );
 
+const storedAcademy = readStoredAcademy();
+
 const initialState = {
   context: 'platform',
-  tenantId: DEFAULT_IDS.tenantId,
-  academyId: DEFAULT_IDS.academyId,
+  tenantId: '',
+  academyId: storedAcademy.academyId,
+  academyName: storedAcademy.academyName,
   useCookieTransport: true,
   accessToken: null,
   refreshToken: '',
@@ -170,7 +194,20 @@ const authSlice = createSlice({
     },
     setScopeIds(state, action) {
       if (action.payload.tenantId !== undefined) state.tenantId = action.payload.tenantId;
-      if (action.payload.academyId !== undefined) state.academyId = action.payload.academyId;
+      if (action.payload.academyId !== undefined) {
+        state.academyId = action.payload.academyId;
+        writeStoredAcademy(action.payload.academyId, state.academyName);
+      }
+      if (action.payload.academyName !== undefined) {
+        state.academyName = action.payload.academyName;
+        writeStoredAcademy(state.academyId, action.payload.academyName);
+      }
+    },
+    setResolvedAcademy(state, action) {
+      state.academyId = action.payload.academyId || '';
+      state.academyName = action.payload.displayName || action.payload.name || '';
+      if (action.payload.tenantId) state.tenantId = action.payload.tenantId;
+      writeStoredAcademy(state.academyId, state.academyName);
     },
     setUseCookieTransport(state, action) {
       state.useCookieTransport = action.payload;
@@ -208,6 +245,9 @@ const authSlice = createSlice({
         state.context = action.payload.context;
         state.tenantId = action.payload.tenantId;
         state.academyId = action.payload.academyId;
+        if (action.payload.context === 'academy' && action.payload.academyId) {
+          writeStoredAcademy(action.payload.academyId, state.academyName);
+        }
         state.useCookieTransport = action.payload.useCookie;
 
         if (action.payload.mfaRequired) {
@@ -239,6 +279,13 @@ const authSlice = createSlice({
         state.expiresAtUtc = action.payload.expiresAtUtc;
         state.actorId = action.payload.actorId;
         state.contextId = action.payload.contextId;
+        if (state.context === 'tenant' && action.payload.contextId) {
+          state.tenantId = action.payload.contextId;
+        }
+        if (state.context === 'academy' && action.payload.contextId) {
+          state.academyId = action.payload.contextId;
+          writeStoredAcademy(action.payload.contextId, state.academyName);
+        }
         state.assuranceLevel = action.payload.assuranceLevel;
       })
       .addCase(verifyMfaThunk.rejected, (state, action) => {
@@ -264,6 +311,7 @@ const authSlice = createSlice({
 export const {
   setAuthContext,
   setScopeIds,
+  setResolvedAcademy,
   setUseCookieTransport,
   cancelMfaChallenge,
   tokensRefreshed,

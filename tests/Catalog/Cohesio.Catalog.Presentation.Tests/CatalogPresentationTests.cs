@@ -38,7 +38,8 @@ public sealed class CatalogPresentationTests
 
         Assert.Contains("/api/v1/public/academies/{academyId:guid}/courses/", routes);
         Assert.Contains("/api/v1/academy/catalog/academies/{academyId:guid}/courses", routes);
-        Assert.Equal(11, routes.Count);
+        Assert.Contains("/api/v1/academy/catalog/academies/{academyId:guid}/courses/{courseId:guid}/versions/{versionId:guid}/curriculum", routes);
+        Assert.Equal(12, routes.Count);
 
         var publicCourses = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/public/academies/{academyId:guid}/courses/");
         Assert.NotNull(publicCourses.Metadata.GetMetadata<IAllowAnonymous>());

@@ -96,6 +96,14 @@ public static class CatalogEndpoints
         .RequireAcademyPermission(CatalogPermissionCatalog.CoursesManage)
         .WithName("CreateCourseDraftVersion");
 
+        staff.MapGet("/courses/{courseId:guid}/versions/{versionId:guid}/curriculum", async (Guid academyId, Guid courseId, Guid versionId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new GetCourseVersionCurriculumQuery(academyId, courseId, versionId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(CatalogPermissionCatalog.CoursesRead)
+        .WithName("GetCourseVersionCurriculum");
+
         staff.MapPut("/courses/{courseId:guid}/versions/{versionId:guid}/curriculum", async (Guid academyId, Guid courseId, Guid versionId, [FromBody] UpdateDraftCurriculumCommand command, [FromServices] ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command with { AcademyId = academyId, CourseId = courseId, VersionId = versionId }, ct);

@@ -4,9 +4,15 @@ import { iamApi } from '../api/iamApi';
 import { extractApiError } from '../api/axiosClient';
 import { pushToast } from '../features/ui/uiSlice';
 import { setScopeIds } from '../features/auth/authSlice';
+import {
+  ACADEMY_ACCOUNT_STATUS_LABELS,
+  ACCOUNT_STATUS_LABELS,
+  IDENTITY_CONTEXTS,
+} from '../constants/iamConstants';
 import CopyIdChip from '../components/common/CopyIdChip';
 import AlertBanner from '../components/common/AlertBanner';
 import AppModal from '../components/common/AppModal';
+import DetailDrawer from '../components/common/DetailDrawer';
 import { formatUtc } from '../utils/formatters';
 
 const TENANT_STATUS = { 1: 'Active', 2: 'Suspended', 3: 'Archived' };
@@ -15,11 +21,11 @@ const BRANCH_STATUS = { 1: 'Active', 2: 'Suspended', 3: 'Archived' };
 
 function SimpleStatusPill({ label }) {
   const cls =
-    label === 'Active'
+    label === 'Active' || label === 'Confirmed'
       ? 'coh-status-active'
-      : label === 'Provisioning'
+      : label === 'Provisioning' || label === 'Pending'
         ? 'coh-status-pending'
-        : label === 'Suspended'
+        : label === 'Suspended' || label === 'Locked'
           ? 'coh-status-suspended'
           : 'coh-status-inactive';
   return (
@@ -40,14 +46,30 @@ export default function AcademiesPage() {
   const [tName, setTName] = useState('');
   const [tLegalName, setTLegalName] = useState('');
   const [tOrgType, setTOrgType] = useState('Education');
+  const [tAdminEmail, setTAdminEmail] = useState('');
+  const [tAdminName, setTAdminName] = useState('');
+  const [tAdminPassword, setTAdminPassword] = useState('');
+  const [tAdminRequireEmail, setTAdminRequireEmail] = useState(true);
+
+  // Platform Tenant Admins Drawer state
+  const [selectedTenant, setSelectedTenant] = useState(null);
+  const [tenantAdmins, setTenantAdmins] = useState([]);
+  const [tenantAdminsLoading, setTenantAdminsLoading] = useState(false);
+  const [drawerAdminEmail, setDrawerAdminEmail] = useState('');
+  const [drawerAdminName, setDrawerAdminName] = useState('');
+  const [drawerAdminPassword, setDrawerAdminPassword] = useState('');
+  const [drawerAdminRequireEmail, setDrawerAdminRequireEmail] = useState(true);
 
   // Tenant Academies & Branches state
   const [academies, setAcademies] = useState([]);
   const [selectedAcademyId, setSelectedAcademyId] = useState(null);
   const [branches, setBranches] = useState([]);
+  const [academyAdmins, setAcademyAdmins] = useState([]);
+  const [academyAdminsLoading, setAcademyAdminsLoading] = useState(false);
   const [usage, setUsage] = useState(null);
   const [academyModalOpen, setAcademyModalOpen] = useState(false);
   const [branchModalOpen, setBranchModalOpen] = useState(false);
+  const [adminModalOpen, setAdminModalOpen] = useState(false);
   const [domainHostname, setDomainHostname] = useState('');
 
   // Create Academy form
@@ -55,6 +77,16 @@ export default function AcademiesPage() {
   const [aDisplayName, setADisplayName] = useState('');
   const [aHostname, setAHostname] = useState('');
   const [aDbId, setADbId] = useState('');
+  const [aAdminEmail, setAAdminEmail] = useState('');
+  const [aAdminName, setAAdminName] = useState('');
+  const [aAdminPassword, setAAdminPassword] = useState('');
+  const [aAdminRequireEmail, setAAdminRequireEmail] = useState(true);
+
+  // Add Academy Admin Modal form
+  const [newAdminEmail, setNewAdminEmail] = useState('');
+  const [newAdminName, setNewAdminName] = useState('');
+  const [newAdminPassword, setNewAdminPassword] = useState('');
+  const [newAdminRequireEmail, setNewAdminRequireEmail] = useState(true);
 
   // Create Branch form
   const [bName, setBName] = useState('');
@@ -63,7 +95,9 @@ export default function AcademiesPage() {
 
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [resendingEmail, setResendingEmail] = useState(null);
   const [error, setError] = useState(null);
+  const [lastCreatedAdminId, setLastCreatedAdminId] = useState(null);
 
   const loadPlatformTenants = useCallback(async () => {
     setLoading(true);
@@ -75,6 +109,23 @@ export default function AcademiesPage() {
       setError(extractApiError(err));
     } finally {
       setLoading(false);
+    }
+  }, []);
+
+  const loadTenantAdmins = useCallback(async (id) => {
+    if (!id) {
+      setTenantAdmins([]);
+      return;
+    }
+    setTenantAdminsLoading(true);
+    try {
+      const res = await iamApi.listTenantAdministrators(id);
+      setTenantAdmins(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      setError(extractApiError(err));
+      setTenantAdmins([]);
+    } finally {
+      setTenantAdminsLoading(false);
     }
   }, []);
 
@@ -112,6 +163,23 @@ export default function AcademiesPage() {
     }
   }, []);
 
+  const loadAcademyAdmins = useCallback(async (academyId) => {
+    if (!academyId) {
+      setAcademyAdmins([]);
+      return;
+    }
+    setAcademyAdminsLoading(true);
+    try {
+      const res = await iamApi.listAcademyAdministrators(academyId);
+      setAcademyAdmins(Array.isArray(res.data) ? res.data : []);
+    } catch (err) {
+      setError(extractApiError(err));
+      setAcademyAdmins([]);
+    } finally {
+      setAcademyAdminsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (context === 'platform') {
       loadPlatformTenants();
@@ -123,8 +191,50 @@ export default function AcademiesPage() {
   useEffect(() => {
     if (context === 'tenant' && selectedAcademyId) {
       loadBranches(selectedAcademyId);
+      loadAcademyAdmins(selectedAcademyId);
     }
-  }, [context, selectedAcademyId, loadBranches]);
+  }, [context, selectedAcademyId, loadBranches, loadAcademyAdmins]);
+
+  const handleCopyLink = async (path, label, academyDisplayName) => {
+    const link = `${window.location.origin}${path}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      dispatch(
+        pushToast({
+          variant: 'success',
+          title: `${label} copied`,
+          message: `Copied ${label.toLowerCase()} for ${academyDisplayName}.`,
+        })
+      );
+    } catch {
+      dispatch(
+        pushToast({
+          variant: 'info',
+          title: label,
+          message: link,
+        })
+      );
+    }
+  };
+
+  const handleResendVerification = async ({ targetContext, academyId, email }) => {
+    setResendingEmail(email);
+    setError(null);
+    try {
+      await iamApi.resendEmailVerification({ context: targetContext, academyId, email });
+      dispatch(
+        pushToast({
+          variant: 'success',
+          title: 'Verification email sent',
+          message: `Dispatched a fresh confirmation link to ${email}.`,
+        })
+      );
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setResendingEmail(null);
+    }
+  };
 
   const handleCreateTenant = async (e) => {
     e.preventDefault();
@@ -136,17 +246,106 @@ export default function AcademiesPage() {
         legalName: tLegalName.trim(),
         organizationType: tOrgType.trim(),
       });
+      const createdTenantId = typeof res.data === 'object' ? res.data?.id : res.data;
+      const shouldBootstrapAdmin = Boolean(tAdminEmail.trim());
+      let adminMessage = `Organization '${tName.trim()}' (${String(createdTenantId).slice(0, 8)}) is active.`;
+
+      if (shouldBootstrapAdmin) {
+        try {
+          const adminRes = await iamApi.bootstrapTenantAdministrator({
+            tenantId: createdTenantId,
+            email: tAdminEmail.trim(),
+            displayName: tAdminName.trim() || tAdminEmail.trim().split('@')[0],
+            initialPassword: tAdminPassword,
+            activateImmediately: true,
+            requireEmailConfirmation: tAdminRequireEmail,
+          });
+          setLastCreatedAdminId(typeof adminRes.data === 'object' ? adminRes.data?.id : adminRes.data);
+          adminMessage = tAdminRequireEmail
+            ? `Created '${tName.trim()}' and sent a confirmation email to ${tAdminEmail.trim()}.`
+            : `Created '${tName.trim()}' with active Tenant Admin ${tAdminEmail.trim()}.`;
+        } catch (adminErr) {
+          setError(extractApiError(adminErr));
+          dispatch(
+            pushToast({
+              variant: 'warning',
+              title: 'Tenant created — admin setup incomplete',
+              message: 'Open Manage Admins on the new tenant row to retry creating the initial administrator.',
+            })
+          );
+          setTenantModalOpen(false);
+          setTName('');
+          setTLegalName('');
+          setTAdminEmail('');
+          setTAdminName('');
+          setTAdminPassword('');
+          setTAdminRequireEmail(true);
+          await loadPlatformTenants();
+          return;
+        }
+      }
+
       dispatch(
         pushToast({
           variant: 'success',
           title: 'Tenant created',
-          message: `Organization '${tName.trim()}' (${String(res.data).slice(0, 8)}) is active.`,
+          message: adminMessage,
         })
       );
       setTenantModalOpen(false);
       setTName('');
       setTLegalName('');
+      setTAdminEmail('');
+      setTAdminName('');
+      setTAdminPassword('');
+      setTAdminRequireEmail(true);
       await loadPlatformTenants();
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleOpenTenantAdmins = (tenant) => {
+    setSelectedTenant(tenant);
+    setDrawerAdminEmail('');
+    setDrawerAdminName('');
+    setDrawerAdminPassword('');
+    setDrawerAdminRequireEmail(true);
+    setError(null);
+    loadTenantAdmins(tenant.id);
+  };
+
+  const handleBootstrapTenantAdmin = async (e) => {
+    e.preventDefault();
+    if (!selectedTenant) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await iamApi.bootstrapTenantAdministrator({
+        tenantId: selectedTenant.id,
+        email: drawerAdminEmail.trim(),
+        displayName: drawerAdminName.trim() || drawerAdminEmail.trim().split('@')[0],
+        initialPassword: drawerAdminPassword,
+        activateImmediately: true,
+        requireEmailConfirmation: drawerAdminRequireEmail,
+      });
+      setLastCreatedAdminId(typeof res.data === 'object' ? res.data?.id : res.data);
+      dispatch(
+        pushToast({
+          variant: 'success',
+          title: 'Tenant admin added',
+          message: drawerAdminRequireEmail
+            ? `Confirmation email sent to ${drawerAdminEmail.trim()}.`
+            : `${drawerAdminEmail.trim()} can sign in immediately as Tenant Admin.`,
+        })
+      );
+      setDrawerAdminEmail('');
+      setDrawerAdminName('');
+      setDrawerAdminPassword('');
+      setDrawerAdminRequireEmail(true);
+      await loadTenantAdmins(selectedTenant.id);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -177,21 +376,98 @@ export default function AcademiesPage() {
         primaryHostname: aHostname.trim(),
         databaseIdentifier: aDbId.trim(),
       });
-      const createdId = res.data;
-      dispatch(
-        pushToast({
-          variant: 'success',
-          title: 'Academy provisioned',
-          message: `Created '${aName.trim()}' with dedicated database registration.`,
-        })
-      );
+      const createdId = typeof res.data === 'object' ? res.data?.id : res.data;
+      const shouldBootstrapAdmin = Boolean(aAdminEmail.trim());
+      let adminBootstrapError = null;
+      let adminBootstrapMessage = `Created '${aName.trim()}' with dedicated database registration.`;
+
+      if (shouldBootstrapAdmin) {
+        try {
+          const adminRes = await iamApi.bootstrapAcademyAdministrator({
+            academyId: createdId,
+            email: aAdminEmail.trim(),
+            displayName: aAdminName.trim() || aAdminEmail.trim().split('@')[0],
+            initialPassword: aAdminPassword,
+            activateImmediately: true,
+            requireEmailConfirmation: aAdminRequireEmail,
+          });
+          setLastCreatedAdminId(typeof adminRes.data === 'object' ? adminRes.data?.id : adminRes.data);
+          adminBootstrapMessage = aAdminRequireEmail
+            ? `Provisioned '${aName.trim()}' and sent a welcome verification email to ${aAdminEmail.trim()}.`
+            : `Provisioned '${aName.trim()}' with active Academy Admin ${aAdminEmail.trim()}.`;
+        } catch (adminErr) {
+          adminBootstrapError = extractApiError(adminErr);
+        }
+      }
+
       setAcademyModalOpen(false);
       setAName('');
       setADisplayName('');
       setAHostname('');
       setADbId('');
+      setAAdminEmail('');
+      setAAdminName('');
+      setAAdminPassword('');
+      setAAdminRequireEmail(true);
       setSelectedAcademyId(createdId);
       await loadTenantAcademies();
+      await loadAcademyAdmins(createdId);
+
+      if (adminBootstrapError) {
+        setError(adminBootstrapError);
+        dispatch(
+          pushToast({
+            variant: 'warning',
+            title: 'Academy created — admin setup incomplete',
+            message: 'Use "Add Academy Admin" on the selected academy to retry provisioning.',
+          })
+        );
+      } else {
+        dispatch(
+          pushToast({
+            variant: 'success',
+            title: 'Academy provisioned',
+            message: adminBootstrapMessage,
+          })
+        );
+      }
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleBootstrapAcademyAdmin = async (e) => {
+    e.preventDefault();
+    if (!selectedAcademyId) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      const res = await iamApi.bootstrapAcademyAdministrator({
+        academyId: selectedAcademyId,
+        email: newAdminEmail.trim(),
+        displayName: newAdminName.trim() || newAdminEmail.trim().split('@')[0],
+        initialPassword: newAdminPassword,
+        activateImmediately: true,
+        requireEmailConfirmation: newAdminRequireEmail,
+      });
+      setLastCreatedAdminId(typeof res.data === 'object' ? res.data?.id : res.data);
+      dispatch(
+        pushToast({
+          variant: 'success',
+          title: 'Academy admin provisioned',
+          message: newAdminRequireEmail
+            ? `Verification email sent to ${newAdminEmail.trim()}. They can sign in after confirming their email.`
+            : `${newAdminEmail.trim()} is active and ready to sign in with full Academy admin permissions.`,
+        })
+      );
+      setAdminModalOpen(false);
+      setNewAdminEmail('');
+      setNewAdminName('');
+      setNewAdminPassword('');
+      setNewAdminRequireEmail(true);
+      await loadAcademyAdmins(selectedAcademyId);
     } catch (err) {
       setError(extractApiError(err));
     } finally {
@@ -263,13 +539,14 @@ export default function AcademiesPage() {
         <i className="bi bi-building-gear fs-1 text-muted d-block mb-2" />
         <h5 className="fw-bold">Managed from Tenant Control Plane</h5>
         <p className="small text-muted mb-0">
-          Creating Academies, Branches, and custom domains requires signing into the <strong>Tenant IAM</strong> plane (or <strong>Platform IAM</strong> for Tenants).
+          Creating Academies, Branches, and bootstrapping Academy Administrators requires signing into the{' '}
+          <strong>Tenant IAM</strong> plane (or <strong>Platform IAM</strong> for Tenants).
         </p>
       </div>
     );
   }
 
-  // PLATFORM VIEW: Tenants Directory
+  // PLATFORM VIEW: Tenants Directory + Tenant Admin Management Drawer
   if (context === 'platform') {
     return (
       <div>
@@ -277,7 +554,7 @@ export default function AcademiesPage() {
           <div>
             <h4 className="fw-bold mb-1">Customer Tenants</h4>
             <p className="text-muted small mb-0">
-              Create customer organizations and control their Platform operational lifecycle.
+              Create customer organizations, bootstrap Tenant Administrators, and control operational lifecycle.
             </p>
           </div>
           <div className="d-flex gap-2">
@@ -326,23 +603,32 @@ export default function AcademiesPage() {
                         <td><SimpleStatusPill label={st} /></td>
                         <td className="small text-muted tabular-nums">{formatUtc(t.createdAtUtc)}</td>
                         <td className="text-end">
-                          {st === 'Active' ? (
+                          <div className="d-inline-flex gap-2">
                             <button
                               type="button"
-                              className="btn btn-outline-warning btn-sm"
-                              onClick={() => handleTenantLifecycle(t.id, 'suspend')}
+                              className="btn btn-outline-primary btn-sm"
+                              onClick={() => handleOpenTenantAdmins(t)}
                             >
-                              Suspend
+                              <i className="bi bi-shield-lock me-1" /> Manage Admins
                             </button>
-                          ) : st === 'Suspended' ? (
-                            <button
-                              type="button"
-                              className="btn btn-outline-success btn-sm"
-                              onClick={() => handleTenantLifecycle(t.id, 'reactivate')}
-                            >
-                              Reactivate
-                            </button>
-                          ) : null}
+                            {st === 'Active' ? (
+                              <button
+                                type="button"
+                                className="btn btn-outline-warning btn-sm"
+                                onClick={() => handleTenantLifecycle(t.id, 'suspend')}
+                              >
+                                Suspend
+                              </button>
+                            ) : st === 'Suspended' ? (
+                              <button
+                                type="button"
+                                className="btn btn-outline-success btn-sm"
+                                onClick={() => handleTenantLifecycle(t.id, 'reactivate')}
+                              >
+                                Reactivate
+                              </button>
+                            ) : null}
+                          </div>
                         </td>
                       </tr>
                     );
@@ -353,7 +639,12 @@ export default function AcademiesPage() {
           </div>
         </div>
 
-        <AppModal open={tenantModalOpen} title="Create Customer Tenant" onClose={() => setTenantModalOpen(false)}>
+        <AppModal
+          open={tenantModalOpen}
+          title="Create Customer Tenant"
+          subtitle="Optionally bootstrap the initial Tenant Administrator so they can sign in and provision Academies immediately."
+          onClose={() => setTenantModalOpen(false)}
+        >
           <form onSubmit={handleCreateTenant}>
             <div className="mb-3">
               <label className="form-label small fw-semibold">Tenant Name</label>
@@ -363,10 +654,69 @@ export default function AcademiesPage() {
               <label className="form-label small fw-semibold">Legal Name</label>
               <input className="form-control form-control-sm" value={tLegalName} onChange={(e) => setTLegalName(e.target.value)} placeholder="e.g. Nile Learning LLC" />
             </div>
-            <div className="mb-4">
+            <div className="mb-3">
               <label className="form-label small fw-semibold">Organization Type</label>
               <input className="form-control form-control-sm" value={tOrgType} onChange={(e) => setTOrgType(e.target.value)} placeholder="Education, Corporate, K-12..." />
             </div>
+
+            <div className="border-top pt-3 mt-3 mb-3">
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <span className="small fw-bold text-dark">
+                  <i className="bi bi-person-badge me-1 text-primary" /> Initial Tenant Administrator
+                </span>
+                <span className="badge text-bg-light border small fw-normal">Optional</span>
+              </div>
+              <div className="mb-2">
+                <label className="form-label small fw-semibold">Admin Email</label>
+                <input
+                  type="email"
+                  className="form-control form-control-sm"
+                  value={tAdminEmail}
+                  onChange={(e) => setTAdminEmail(e.target.value)}
+                  placeholder="admin@organization.com"
+                />
+              </div>
+              {tAdminEmail.trim() && (
+                <>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Admin Display Name</label>
+                    <input
+                      className="form-control form-control-sm"
+                      value={tAdminName}
+                      onChange={(e) => setTAdminName(e.target.value)}
+                      required
+                      placeholder="e.g. Nadia Mansour"
+                    />
+                  </div>
+                  <div className="mb-2">
+                    <label className="form-label small fw-semibold">Initial Password</label>
+                    <input
+                      type="password"
+                      className="form-control form-control-sm"
+                      value={tAdminPassword}
+                      onChange={(e) => setTAdminPassword(e.target.value)}
+                      required
+                      minLength={10}
+                      placeholder="Initial password"
+                    />
+                    <div className="form-text small">{IDENTITY_CONTEXTS.tenant.passwordHint}</div>
+                  </div>
+                  <div className="form-check form-switch mt-2">
+                    <input
+                      id="t-admin-confirm"
+                      type="checkbox"
+                      className="form-check-input"
+                      checked={tAdminRequireEmail}
+                      onChange={(e) => setTAdminRequireEmail(e.target.checked)}
+                    />
+                    <label htmlFor="t-admin-confirm" className="form-check-label small">
+                      Require email confirmation before first sign-in
+                    </label>
+                  </div>
+                </>
+              )}
+            </div>
+
             <div className="d-flex justify-content-end gap-2">
               <button type="button" className="btn btn-light border btn-sm" onClick={() => setTenantModalOpen(false)}>Cancel</button>
               <button type="submit" className="btn btn-primary btn-sm px-3" disabled={submitting || !tName.trim()}>
@@ -375,11 +725,138 @@ export default function AcademiesPage() {
             </div>
           </form>
         </AppModal>
+
+        <DetailDrawer
+          open={Boolean(selectedTenant)}
+          title={selectedTenant ? `${selectedTenant.name} — Administrators` : 'Tenant Administrators'}
+          subtitle={selectedTenant ? `Tenant ID: ${selectedTenant.id}` : ''}
+          onClose={() => setSelectedTenant(null)}
+        >
+          <div className="d-flex flex-column gap-4">
+            <div>
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <h6 className="fw-bold small text-uppercase text-muted mb-0">
+                  Active Tenant Admins ({tenantAdmins.length})
+                </h6>
+                <button
+                  type="button"
+                  className="btn btn-light border btn-sm"
+                  onClick={() => selectedTenant && loadTenantAdmins(selectedTenant.id)}
+                  disabled={tenantAdminsLoading}
+                >
+                  <i className="bi bi-arrow-clockwise" />
+                </button>
+              </div>
+              {tenantAdminsLoading ? (
+                <div className="text-muted small py-3">Loading administrators...</div>
+              ) : tenantAdmins.length === 0 ? (
+                <div className="border rounded p-3 text-center text-muted small bg-light">
+                  No Tenant Administrators assigned yet. Add one below to grant full Tenant control.
+                </div>
+              ) : (
+                <div className="d-flex flex-column gap-2">
+                  {tenantAdmins.map((admin) => (
+                    <div
+                      key={admin.accountId}
+                      className={`border rounded p-3 ${lastCreatedAdminId === admin.accountId ? 'coh-arise' : ''}`}
+                    >
+                      <div className="d-flex align-items-start justify-content-between gap-2 mb-1">
+                        <div className="min-w-0">
+                          <div className="fw-semibold small text-dark text-truncate">
+                            {admin.displayName || admin.email}
+                          </div>
+                          <div className="small text-muted text-truncate">{admin.email}</div>
+                        </div>
+                        <SimpleStatusPill label={admin.emailConfirmed ? 'Confirmed' : 'Pending'} />
+                      </div>
+                      <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-2 small text-muted">
+                        <span>
+                          Account: <strong>{ACCOUNT_STATUS_LABELS[admin.accountStatus] || admin.accountStatus}</strong> ·{' '}
+                          Assigned {formatUtc(admin.assignedAtUtc)}
+                        </span>
+                        {!admin.emailConfirmed && (
+                          <button
+                            type="button"
+                            className="btn btn-outline-primary btn-sm py-0 px-2"
+                            disabled={resendingEmail === admin.email}
+                            onClick={() =>
+                              handleResendVerification({
+                                targetContext: 'tenant',
+                                email: admin.email,
+                              })
+                            }
+                          >
+                            {resendingEmail === admin.email ? 'Sending...' : 'Resend Email'}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleBootstrapTenantAdmin} className="border-top pt-3">
+              <h6 className="fw-bold small text-uppercase text-muted mb-3">
+                <i className="bi bi-person-plus me-1" /> Add Tenant Administrator
+              </h6>
+              <div className="mb-2">
+                <label className="form-label small fw-semibold">Email Address</label>
+                <input
+                  type="email"
+                  className="form-control form-control-sm"
+                  required
+                  value={drawerAdminEmail}
+                  onChange={(e) => setDrawerAdminEmail(e.target.value)}
+                  placeholder="admin@organization.com"
+                />
+              </div>
+              <div className="mb-2">
+                <label className="form-label small fw-semibold">Display Name</label>
+                <input
+                  className="form-control form-control-sm"
+                  required
+                  value={drawerAdminName}
+                  onChange={(e) => setDrawerAdminName(e.target.value)}
+                  placeholder="e.g. Tariq Al-Mansoor"
+                />
+              </div>
+              <div className="mb-2">
+                <label className="form-label small fw-semibold">Initial Password</label>
+                <input
+                  type="password"
+                  className="form-control form-control-sm"
+                  required
+                  minLength={10}
+                  value={drawerAdminPassword}
+                  onChange={(e) => setDrawerAdminPassword(e.target.value)}
+                  placeholder="Initial password"
+                />
+                <div className="form-text small">{IDENTITY_CONTEXTS.tenant.passwordHint}</div>
+              </div>
+              <div className="form-check form-switch mb-3">
+                <input
+                  id="drawer-tenant-admin-confirm"
+                  type="checkbox"
+                  className="form-check-input"
+                  checked={drawerAdminRequireEmail}
+                  onChange={(e) => setDrawerAdminRequireEmail(e.target.checked)}
+                />
+                <label htmlFor="drawer-tenant-admin-confirm" className="form-check-label small">
+                  Require email confirmation before first sign-in
+                </label>
+              </div>
+              <button type="submit" className="btn btn-primary btn-sm w-100" disabled={submitting}>
+                {submitting ? 'Provisioning...' : 'Provision Tenant Admin'}
+              </button>
+            </form>
+          </div>
+        </DetailDrawer>
       </div>
     );
   }
 
-  // TENANT VIEW: Academies & Branches Studio
+  // TENANT VIEW: Academies, Administrators & Branches Studio
   const selectedAcademy = academies.find((a) => a.id === selectedAcademyId) || null;
   const maxBranches = usage?.maxBranchesPerAcademy ?? null;
   const remainingBranches = maxBranches !== null ? Math.max(0, maxBranches - branches.length) : null;
@@ -388,9 +865,9 @@ export default function AcademiesPage() {
     <div>
       <div className="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
         <div>
-          <h4 className="fw-bold mb-1">Academies & Branches</h4>
+          <h4 className="fw-bold mb-1">Academies &amp; Branches</h4>
           <p className="text-muted small mb-0">
-            Provision Academies with isolated database identifiers, register domains, and organize physical or online Branches.
+            Provision Academies with isolated database identifiers, assign Academy Administrators, register domains, and organize Branches.
           </p>
         </div>
         <div className="d-flex align-items-center gap-2">
@@ -417,7 +894,7 @@ export default function AcademiesPage() {
             <div className="coh-card-header bg-light">
               <span className="small fw-semibold">Academies ({academies.length})</span>
             </div>
-            <div style={{ maxHeight: 560, overflowY: 'auto' }}>
+            <div style={{ maxHeight: 580, overflowY: 'auto' }}>
               {academies.length === 0 ? (
                 <div className="p-4 text-center text-muted small">
                   {loading ? 'Loading academies...' : 'No academies created yet.'}
@@ -450,7 +927,7 @@ export default function AcademiesPage() {
           </div>
         </div>
 
-        {/* Right: Selected Academy & Branches */}
+        {/* Right: Selected Academy, Administrators & Branches */}
         <div className="col-lg-8">
           {!selectedAcademy ? (
             <div className="coh-card p-5 text-center text-muted small">
@@ -473,22 +950,50 @@ export default function AcademiesPage() {
                       <span>Created {formatUtc(selectedAcademy.createdAtUtc)}</span>
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn-outline-primary btn-sm"
-                    onClick={() => {
-                      dispatch(setScopeIds({ academyId: selectedAcademy.id }));
-                      dispatch(
-                        pushToast({
-                          variant: 'info',
-                          title: 'Default Academy ID updated',
-                          message: `Set ${selectedAcademy.displayName || selectedAcademy.name} as the active Academy ID for sign-in and policy checks.`,
-                        })
-                      );
-                    }}
-                  >
-                    <i className="bi bi-check2-circle me-1" /> Set as Target Academy
-                  </button>
+                  <div className="d-flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-light border btn-sm"
+                      onClick={() =>
+                        handleCopyLink(
+                          `/academy/${selectedAcademy.id}/login`,
+                          'Campus Sign-In Link',
+                          selectedAcademy.displayName || selectedAcademy.name
+                        )
+                      }
+                    >
+                      <i className="bi bi-mortarboard me-1" /> Copy Campus Link
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-light border btn-sm"
+                      onClick={() =>
+                        handleCopyLink(
+                          `/console/login?context=academy&academyId=${selectedAcademy.id}`,
+                          'Admin Console Link',
+                          selectedAcademy.displayName || selectedAcademy.name
+                        )
+                      }
+                    >
+                      <i className="bi bi-shield-lock me-1" /> Copy Admin Link
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-primary btn-sm"
+                      onClick={() => {
+                        dispatch(setScopeIds({ academyId: selectedAcademy.id }));
+                        dispatch(
+                          pushToast({
+                            variant: 'info',
+                            title: 'Default Academy ID updated',
+                            message: `Set ${selectedAcademy.displayName || selectedAcademy.name} as the active Academy ID for sign-in and policy checks.`,
+                          })
+                        );
+                      }}
+                    >
+                      <i className="bi bi-check2-circle me-1" /> Set as Target Academy
+                    </button>
+                  </div>
                 </div>
 
                 <form onSubmit={handleRegisterDomain} className="pt-3 border-top">
@@ -497,7 +1002,7 @@ export default function AcademiesPage() {
                     <input
                       type="text"
                       className="form-control font-mono"
-                      placeholder="e.g. cairo.cohesio.local"
+                      placeholder="e.g. academy.yourdomain.com"
                       value={domainHostname}
                       onChange={(e) => setDomainHostname(e.target.value)}
                     />
@@ -506,6 +1011,118 @@ export default function AcademiesPage() {
                     </button>
                   </div>
                 </form>
+              </div>
+
+              {/* Academy Administrators Card */}
+              <div className="coh-card">
+                <div className="coh-card-header flex-wrap">
+                  <div>
+                    <span className="fw-semibold small">
+                      <i className="bi bi-shield-check text-primary me-1" />
+                      Academy Administrators ({academyAdmins.length})
+                    </span>
+                    <span className="small text-muted ms-2">
+                      Full IAM &amp; LMS ownership (<code>academy_admin</code>)
+                    </span>
+                  </div>
+                  <div className="d-flex gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-light border btn-sm"
+                      onClick={() => loadAcademyAdmins(selectedAcademy.id)}
+                      disabled={academyAdminsLoading}
+                    >
+                      <i className="bi bi-arrow-clockwise" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      onClick={() => setAdminModalOpen(true)}
+                    >
+                      <i className="bi bi-person-plus me-1" /> Add Academy Admin
+                    </button>
+                  </div>
+                </div>
+
+                <div className="table-responsive">
+                  <table className="table coh-table mb-0">
+                    <thead>
+                      <tr>
+                        <th>Administrator</th>
+                        <th>Verification</th>
+                        <th>Account Status</th>
+                        <th>Assigned (UTC)</th>
+                        <th className="text-end">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {academyAdminsLoading ? (
+                        <tr>
+                          <td colSpan="5" className="text-center py-4 text-muted small">
+                            Loading administrators...
+                          </td>
+                        </tr>
+                      ) : academyAdmins.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" className="text-center py-4 text-muted small">
+                            <div className="mb-2">No Academy Administrator has been bootstrapped yet.</div>
+                            <button
+                              type="button"
+                              className="btn btn-outline-primary btn-sm"
+                              onClick={() => setAdminModalOpen(true)}
+                            >
+                              <i className="bi bi-person-plus me-1" /> Provision First Academy Admin
+                            </button>
+                          </td>
+                        </tr>
+                      ) : (
+                        academyAdmins.map((admin) => (
+                          <tr
+                            key={admin.accountId}
+                            className={lastCreatedAdminId === admin.accountId ? 'coh-arise' : ''}
+                          >
+                            <td>
+                              <div className="fw-semibold text-dark">{admin.displayName || admin.email}</div>
+                              <div className="small text-muted">{admin.email}</div>
+                            </td>
+                            <td>
+                              <SimpleStatusPill label={admin.emailConfirmed ? 'Confirmed' : 'Pending'} />
+                            </td>
+                            <td>
+                              <SimpleStatusPill
+                                label={ACADEMY_ACCOUNT_STATUS_LABELS[admin.accountStatus] || String(admin.accountStatus)}
+                              />
+                            </td>
+                            <td className="small text-muted tabular-nums">{formatUtc(admin.assignedAtUtc)}</td>
+                            <td className="text-end">
+                              {!admin.emailConfirmed ? (
+                                <button
+                                  type="button"
+                                  className="btn btn-outline-primary btn-sm"
+                                  disabled={resendingEmail === admin.email}
+                                  onClick={() =>
+                                    handleResendVerification({
+                                      targetContext: 'academy',
+                                      academyId: selectedAcademy.id,
+                                      email: admin.email,
+                                    })
+                                  }
+                                >
+                                  <i className="bi bi-envelope-arrow-up me-1" />
+                                  {resendingEmail === admin.email ? 'Sending...' : 'Resend Email'}
+                                </button>
+                              ) : (
+                                <span className="small text-success fw-medium">
+                                  <i className="bi bi-check-circle me-1" /> Ready
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
 
               {/* Branches Card */}
@@ -566,7 +1183,7 @@ export default function AcademiesPage() {
       <AppModal
         open={academyModalOpen}
         title="Provision New Academy"
-        subtitle="Creates the Academy, its isolated database registration, and optional primary subdomain."
+        subtitle="Creates the Academy, its isolated database registration, optional primary subdomain, and optional initial Academy Administrator."
         onClose={() => setAcademyModalOpen(false)}
       >
         <form onSubmit={handleCreateAcademy}>
@@ -580,17 +1197,139 @@ export default function AcademiesPage() {
           </div>
           <div className="mb-3">
             <label className="form-label small fw-semibold">Primary Hostname (optional)</label>
-            <input className="form-control form-control-sm font-mono" value={aHostname} onChange={(e) => setAHostname(e.target.value)} placeholder="e.g. cairo-tech.cohesio.local" />
+            <input className="form-control form-control-sm font-mono" value={aHostname} onChange={(e) => setAHostname(e.target.value)} placeholder="e.g. academy.yourdomain.com" />
           </div>
-          <div className="mb-4">
+          <div className="mb-3">
             <label className="form-label small fw-semibold">Database Identifier (optional)</label>
             <input className="form-control form-control-sm font-mono" value={aDbId} onChange={(e) => setADbId(e.target.value)} placeholder="Auto-generated if left blank (e.g. cohesio_academy_cairo)" />
             <div className="form-text small">Maps to <code>AcademyDatabases:{'{academyId}'}</code> in API configuration.</div>
           </div>
+
+          <div className="border-top pt-3 mt-3 mb-4">
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="small fw-bold text-dark">
+                <i className="bi bi-person-badge me-1 text-primary" /> Initial Academy Administrator
+              </span>
+              <span className="badge text-bg-light border small fw-normal">Optional</span>
+            </div>
+            <div className="mb-2">
+              <label className="form-label small fw-semibold">Admin Email</label>
+              <input
+                type="email"
+                className="form-control form-control-sm"
+                value={aAdminEmail}
+                onChange={(e) => setAAdminEmail(e.target.value)}
+                placeholder="principal@academy.edu"
+              />
+            </div>
+            {aAdminEmail.trim() && (
+              <>
+                <div className="mb-2">
+                  <label className="form-label small fw-semibold">Admin Display Name</label>
+                  <input
+                    className="form-control form-control-sm"
+                    value={aAdminName}
+                    onChange={(e) => setAAdminName(e.target.value)}
+                    required
+                    placeholder="e.g. Dr. Karim El-Sayed"
+                  />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label small fw-semibold">Initial Password</label>
+                  <input
+                    type="password"
+                    className="form-control form-control-sm"
+                    value={aAdminPassword}
+                    onChange={(e) => setAAdminPassword(e.target.value)}
+                    required
+                    minLength={8}
+                    placeholder="Initial password"
+                  />
+                  <div className="form-text small">{IDENTITY_CONTEXTS.academy.passwordHint}</div>
+                </div>
+                <div className="form-check form-switch mt-2">
+                  <input
+                    id="a-admin-confirm"
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={aAdminRequireEmail}
+                    onChange={(e) => setAAdminRequireEmail(e.target.checked)}
+                  />
+                  <label htmlFor="a-admin-confirm" className="form-check-label small">
+                    Require email confirmation before first sign-in
+                  </label>
+                </div>
+              </>
+            )}
+          </div>
+
           <div className="d-flex justify-content-end gap-2">
             <button type="button" className="btn btn-light border btn-sm" onClick={() => setAcademyModalOpen(false)}>Cancel</button>
             <button type="submit" className="btn btn-primary btn-sm px-3" disabled={submitting || !aName.trim()}>
-              {submitting ? 'Creating...' : 'Create Academy'}
+              {submitting ? 'Provisioning...' : 'Create Academy'}
+            </button>
+          </div>
+        </form>
+      </AppModal>
+
+      {/* Add Academy Admin Modal */}
+      <AppModal
+        open={adminModalOpen}
+        title="Add Academy Administrator"
+        subtitle={`Seeds the protected academy_admin role (IAM + People + Catalog + Offerings + Learning) in ${selectedAcademy?.displayName || selectedAcademy?.name || 'Academy'}.`}
+        onClose={() => setAdminModalOpen(false)}
+      >
+        <form onSubmit={handleBootstrapAcademyAdmin}>
+          <div className="mb-3">
+            <label className="form-label small fw-semibold">Admin Email</label>
+            <input
+              type="email"
+              className="form-control form-control-sm"
+              value={newAdminEmail}
+              onChange={(e) => setNewAdminEmail(e.target.value)}
+              required
+              placeholder="principal@academy.edu"
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small fw-semibold">Display Name</label>
+            <input
+              className="form-control form-control-sm"
+              value={newAdminName}
+              onChange={(e) => setNewAdminName(e.target.value)}
+              required
+              placeholder="e.g. Dr. Karim El-Sayed"
+            />
+          </div>
+          <div className="mb-3">
+            <label className="form-label small fw-semibold">Initial Password</label>
+            <input
+              type="password"
+              className="form-control form-control-sm"
+              value={newAdminPassword}
+              onChange={(e) => setNewAdminPassword(e.target.value)}
+              required
+              minLength={8}
+              placeholder="Initial password"
+            />
+            <div className="form-text small">{IDENTITY_CONTEXTS.academy.passwordHint}</div>
+          </div>
+          <div className="form-check form-switch mb-4">
+            <input
+              id="new-admin-confirm"
+              type="checkbox"
+              className="form-check-input"
+              checked={newAdminRequireEmail}
+              onChange={(e) => setNewAdminRequireEmail(e.target.checked)}
+            />
+            <label htmlFor="new-admin-confirm" className="form-check-label small">
+              Require email confirmation before first sign-in
+            </label>
+          </div>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-light border btn-sm" onClick={() => setAdminModalOpen(false)}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={submitting || !newAdminEmail.trim()}>
+              {submitting ? 'Provisioning...' : 'Provision Academy Admin'}
             </button>
           </div>
         </form>

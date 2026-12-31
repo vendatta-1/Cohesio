@@ -1,11 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchUsersAndMembershipsThunk } from '../features/users/usersSlice';
+import { clearLastCreatedUser, fetchUsersAndMembershipsThunk } from '../features/users/usersSlice';
 import { fetchRolesAndPermissionsThunk } from '../features/roles/rolesSlice';
 import { IDENTITY_CONTEXTS, resolveStatusLabel } from '../constants/iamConstants';
 import StatusPill from '../components/common/StatusPill';
 import CopyIdChip from '../components/common/CopyIdChip';
 import AlertBanner from '../components/common/AlertBanner';
+import EmptyState from '../components/common/EmptyState';
+import { SkeletonTable } from '../components/common/SkeletonLoader';
 import ProvisionUserModal from '../components/users/ProvisionUserModal';
 import UserDetailDrawer from '../components/users/UserDetailDrawer';
 import { formatUtc } from '../utils/formatters';
@@ -17,7 +19,7 @@ function getStatusText(status, context) {
 export default function UsersPage() {
   const dispatch = useDispatch();
   const { context } = useSelector((s) => s.auth);
-  const { items, memberships, loading, error } = useSelector((s) => s.users);
+  const { items, memberships, loading, error, lastCreatedId } = useSelector((s) => s.users);
   const { items: roles } = useSelector((s) => s.roles);
   const ctxMeta = IDENTITY_CONTEXTS[context];
 
@@ -32,6 +34,12 @@ export default function UsersPage() {
       dispatch(fetchRolesAndPermissionsThunk());
     }
   }, [dispatch, context]);
+
+  useEffect(() => {
+    if (!lastCreatedId) return undefined;
+    const t = setTimeout(() => dispatch(clearLastCreatedUser()), 2200);
+    return () => clearTimeout(t);
+  }, [lastCreatedId, dispatch]);
 
   const membershipByAccount = useMemo(() => {
     const map = new Map();
@@ -150,6 +158,18 @@ export default function UsersPage() {
         </div>
 
         {/* Table */}
+        {loading && items.length === 0 ? (
+          <SkeletonTable rows={6} cols={context === 'platform' ? 5 : 6} />
+        ) : filteredUsers.length === 0 ? (
+          <EmptyState
+            icon="bi-people"
+            tone="indigo"
+            title="No matching identities"
+            description="Adjust your search or status filter, or provision a new user account."
+            actionLabel={`Provision ${ctxMeta.userEntityLabel}`}
+            onAction={() => setProvisionOpen(true)}
+          />
+        ) : (
         <div className="table-responsive">
           <table className="table coh-table mb-0">
             <thead>
@@ -163,22 +183,7 @@ export default function UsersPage() {
               </tr>
             </thead>
             <tbody>
-              {loading && items.length === 0 ? (
-                <tr>
-                  <td colSpan={context === 'platform' ? 5 : 6} className="text-center py-5 text-muted">
-                    <span className="spinner-border spinner-border-sm me-2" />
-                    Loading {ctxMeta.label} directory...
-                  </td>
-                </tr>
-              ) : filteredUsers.length === 0 ? (
-                <tr>
-                  <td colSpan={context === 'platform' ? 5 : 6} className="text-center py-5 text-muted">
-                    <i className="bi bi-people fs-4 d-block mb-2 opacity-50" />
-                    No identities match your filter.
-                  </td>
-                </tr>
-              ) : (
-                filteredUsers.map((u) => {
+              {filteredUsers.map((u) => {
                   const membership = membershipByAccount.get(u.id);
                   const primaryLabel =
                     u.displayName || u.loginIdentifier || u.email || u.contactEmail || 'Unnamed Identity';
@@ -188,7 +193,7 @@ export default function UsersPage() {
                   return (
                     <tr
                       key={u.id}
-                      className="coh-clickable"
+                      className={`coh-clickable ${u.id === lastCreatedId ? 'coh-arise' : ''}`}
                       onClick={() => setInspectedUserId(u.id)}
                     >
                       <td>
@@ -230,11 +235,11 @@ export default function UsersPage() {
                       </td>
                     </tr>
                   );
-                })
-              )}
+                })}
             </tbody>
           </table>
         </div>
+        )}
       </div>
 
       <ProvisionUserModal open={provisionOpen} onClose={() => setProvisionOpen(false)} />

@@ -36,6 +36,7 @@ public static class IamEndpointRouteBuilderExtensions
         platformProtected.MapPlatformRoleAssignmentEndpoints();
         platformProtected.MapPlatformDelegationEndpoints();
         platformProtected.MapPlatformAuthorizationEndpoints();
+        platformProtected.MapPlatformTenantAdminEndpoints();
 
         var tenantGroup = endpoints.MapGroup("/api/v1/tenant-iam")
             .AddEndpointFilter<RequestLoggingEndpointFilter>()
@@ -50,6 +51,7 @@ public static class IamEndpointRouteBuilderExtensions
         tenantProtected.MapTenantRoleAssignmentEndpoints();
         tenantProtected.MapTenantDelegationEndpoints();
         tenantProtected.MapTenantAuthorizationEndpoints();
+        tenantProtected.MapTenantAcademyAdminEndpoints();
 
         var academyGroup = endpoints.MapGroup("/api/v1/academy/iam")
             .AddEndpointFilter<RequestLoggingEndpointFilter>();

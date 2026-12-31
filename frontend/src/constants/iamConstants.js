@@ -1,36 +1,30 @@
 export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5080';
 
-export const DEFAULT_IDS = {
-  tenantId: import.meta.env.VITE_DEFAULT_TENANT_ID || '11111111-1111-1111-1111-111111111111',
-  academyId: import.meta.env.VITE_DEFAULT_ACADEMY_ID || '22222222-2222-2222-2222-222222222222',
-  branchId: import.meta.env.VITE_DEFAULT_BRANCH_ID || '33333333-3333-3333-3333-333333333333',
-};
-
 export const IDENTITY_CONTEXTS = {
   platform: {
     key: 'platform',
     label: 'Platform IAM',
-    badgeClass: 'bg-dark',
-    devEmail: 'platform.admin@cohesio.local',
-    devPassword: 'DevPlatform!2026',
+    shortLabel: 'Platform',
+    tagline: 'Global governance, tenants & commercial plans',
+    tone: 'indigo',
     passwordHint: 'Min 12 chars, upper, lower, digit & special character',
     userEntityLabel: 'Platform Operator',
   },
   tenant: {
     key: 'tenant',
     label: 'Tenant IAM',
-    badgeClass: 'bg-primary',
-    devEmail: 'tenant.admin@cohesio.local',
-    devPassword: 'DevTenant!2026',
+    shortLabel: 'Tenant',
+    tagline: 'Organization academies, branches, billing & quotas',
+    tone: 'sky',
     passwordHint: 'Min 10 chars, upper, lower, digit & special character',
     userEntityLabel: 'Tenant Account',
   },
   academy: {
     key: 'academy',
     label: 'Academy IAM',
-    badgeClass: 'bg-success',
-    devEmail: 'academy.admin@cohesio.local',
-    devPassword: 'DevAcademy!2026',
+    shortLabel: 'Academy',
+    tagline: 'People, courses, cohorts, enrollments & classroom',
+    tone: 'teal',
     passwordHint: 'Min 8 chars, upper, lower & digit',
     userEntityLabel: 'Academy Account',
   },
@@ -128,6 +122,7 @@ export const SCOPE_OPTIONS = {
   ],
 };
 
+// ==================== 1-BASED IAM STATUS ENUMS ====================
 export const ACCOUNT_STATUS_LABELS = {
   1: 'Pending',
   2: 'Active',
@@ -177,3 +172,86 @@ export function resolveStatusLabel(status, kind = 'account', context = 'platform
   }
   return 'Unknown';
 }
+
+// ==================== TENANCY & BILLING ENUMS ====================
+export const TENANT_STATUS = { 1: 'Active', 2: 'Suspended', 3: 'Archived' };
+export const ACADEMY_STATUS = { 0: 'Provisioning', 1: 'Active', 2: 'Suspended', 3: 'Archived' };
+export const BRANCH_STATUS = { 1: 'Active', 2: 'Suspended', 3: 'Archived' };
+export const SUBSCRIPTION_STATUS = {
+  1: 'Trialing',
+  2: 'Active',
+  3: 'Past Due',
+  4: 'Cancelled',
+  5: 'Expired',
+};
+export const INVOICE_STATUS = { 1: 'Unpaid', 2: 'Paid', 3: 'Voided' };
+export const BILLING_INTERVAL = { 1: 'Monthly', 2: 'Yearly' };
+
+// ==================== LMS MODULE ENUMS ====================
+export const PERSON_STATUS = { 1: 'Active', 2: 'Archived' };
+
+export const COURSE_DIFFICULTY = {
+  0: 'Beginner',
+  1: 'Intermediate',
+  2: 'Advanced',
+  3: 'All Levels',
+};
+
+export const COURSE_STATUS = {
+  0: 'Draft',
+  1: 'Published',
+  2: 'Archived',
+};
+
+export const COURSE_VERSION_STATUS = {
+  0: 'Draft',
+  1: 'Published',
+  2: 'Archived',
+};
+
+export const COURSE_VISIBILITY = {
+  0: 'Public',
+  1: 'Private',
+  2: 'Unlisted',
+};
+
+export const CONTENT_BLOCK_TYPE = {
+  0: 'Rich Text',
+  1: 'Video',
+  2: 'Document',
+  3: 'External Link',
+  4: 'Downloadable Asset',
+};
+
+export const BRANCH_AVAILABILITY_STATUS = {
+  0: 'Pending Approval',
+  1: 'Approved',
+  2: 'Rejected',
+  3: 'Revoked',
+};
+
+export const OFFERING_DELIVERY_MODE = {
+  0: 'Self-Paced',
+  1: 'Live Online',
+  2: 'In-Person',
+  3: 'Hybrid',
+};
+
+export const OFFERING_STATUS = {
+  0: 'Draft',
+  1: 'Published',
+  2: 'Closed',
+  3: 'Archived',
+};
+
+export const ENROLLMENT_STATUS = {
+  0: 'Active',
+  1: 'Completed',
+  2: 'Withdrawn',
+};
+
+export const LESSON_PROGRESS_STATUS = {
+  0: 'Not Started',
+  1: 'In Progress',
+  2: 'Completed',
+};

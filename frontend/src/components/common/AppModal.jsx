@@ -14,10 +14,10 @@ export default function AppModal({ open, title, subtitle, onClose, children, siz
 
   return (
     <>
-      <div className="coh-backdrop" onClick={onClose} />
+      <div className="coh-backdrop coh-backdrop-fade" onClick={onClose} />
       <div className="modal d-block" tabIndex="-1" role="dialog" style={{ zIndex: 1055 }}>
-        <div className={`modal-dialog modal-${size} modal-dialog-centered`}>
-          <div className="modal-content border-0 shadow-lg" style={{ borderRadius: 12 }}>
+        <div className={`modal-dialog modal-${size} modal-dialog-centered modal-dialog-scrollable`}>
+          <div className="modal-content border-0 shadow-lg coh-modal-pop" style={{ borderRadius: 14 }}>
             <div className="modal-header border-bottom px-4 py-3">
               <div>
                 <h6 className="modal-title fw-bold mb-0">{title}</h6>

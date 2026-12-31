@@ -41,7 +41,9 @@ public sealed class AcademyIamDbContextModelTests
         Assert.Contains(accountEntity!.GetIndexes(), idx =>
             idx.IsUnique && idx.Properties.Any(p => p.Name == nameof(AcademyAccount.IdentityUserId)));
         Assert.Contains(accountEntity.GetIndexes(), idx =>
-            idx.IsUnique && idx.Properties.Any(p => p.Name == nameof(AcademyAccount.NormalizedLoginIdentifier)));
+            idx.IsUnique &&
+            idx.Properties.Any(p => p.Name == nameof(AcademyAccount.AcademyId)) &&
+            idx.Properties.Any(p => p.Name == nameof(AcademyAccount.NormalizedLoginIdentifier)));
 
         var membershipEntity = model.FindEntityType(typeof(AcademyMembership));
         Assert.NotNull(membershipEntity);
@@ -51,7 +53,9 @@ public sealed class AcademyIamDbContextModelTests
         var roleEntity = model.FindEntityType(typeof(AcademyRole));
         Assert.NotNull(roleEntity);
         Assert.Contains(roleEntity!.GetIndexes(), idx =>
-            idx.IsUnique && idx.Properties.Any(p => p.Name == nameof(AcademyRole.Code)));
+            idx.IsUnique &&
+            idx.Properties.Any(p => p.Name == nameof(AcademyRole.AcademyId)) &&
+            idx.Properties.Any(p => p.Name == nameof(AcademyRole.Code)));
 
         var permissionEntity = model.FindEntityType(typeof(AcademyPermission));
         Assert.NotNull(permissionEntity);

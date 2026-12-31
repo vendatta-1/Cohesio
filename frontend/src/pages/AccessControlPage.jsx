@@ -12,7 +12,7 @@ import {
 import { pushToast } from '../features/ui/uiSlice';
 import { iamApi } from '../api/iamApi';
 import { extractApiError } from '../api/axiosClient';
-import { DEFAULT_IDS, IDENTITY_CONTEXTS, resolveStatusLabel, SCOPE_OPTIONS } from '../constants/iamConstants';
+import { IDENTITY_CONTEXTS, resolveStatusLabel, SCOPE_OPTIONS } from '../constants/iamConstants';
 import StatusPill from '../components/common/StatusPill';
 import CopyIdChip from '../components/common/CopyIdChip';
 import ConfirmModal from '../components/common/ConfirmModal';
@@ -117,7 +117,7 @@ export default function AccessControlPage() {
     const num = Number(val);
     setterType(num);
     if (context === 'academy' && num === 2) {
-      setterId(DEFAULT_IDS.branchId);
+      setterId('');
     } else if (context === 'tenant' && num === 1) {
       setterId(tenantId);
     } else if (context === 'tenant' && num === 2) {

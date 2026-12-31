@@ -1,0 +1,239 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<InfoWarnings>
+  <Info>Begin full analysis with NDepend v2027.1.2 on 31 Dec 2026 16:56:38. Runtime .NET 10.0.16</Info>
+  <Info>Visual Studio files resolved to absolute file path  (1/4) :
+    - from    {./src/API/Cohesio.Api/Cohesio.Api.csproj}    to    {/home/ashry/Documents/Cohesio/src/API/Cohesio.Api/Cohesio.Api.csproj}
+    - from    {./src/Billing/Cohesio.Billing.Application/Cohesio.Billing.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Application/Cohesio.Billing.Application.csproj}
+    - from    {./src/Billing/Cohesio.Billing.Domain/Cohesio.Billing.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Domain/Cohesio.Billing.Domain.csproj}
+    - from    {./src/Billing/Cohesio.Billing.Infrastructure/Cohesio.Billing.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Infrastructure/Cohesio.Billing.Infrastructure.csproj}
+    - from    {./src/Billing/Cohesio.Billing.Presentation/Cohesio.Billing.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Presentation/Cohesio.Billing.Presentation.csproj}
+    - from    {./src/BuildingBlocks/Cohesio.BuildingBlocks.Application/Cohesio.BuildingBlocks.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Application/Cohesio.BuildingBlocks.Application.csproj}
+    - from    {./src/BuildingBlocks/Cohesio.BuildingBlocks.Domain/Cohesio.BuildingBlocks.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Domain/Cohesio.BuildingBlocks.Domain.csproj}
+    - from    {./src/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure/Cohesio.BuildingBlocks.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure/Cohesio.BuildingBlocks.Infrastructure.csproj}
+    - from    {./src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/Cohesio.BuildingBlocks.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/Cohesio.BuildingBlocks.Presentation.csproj}
+    - from    {./src/Catalog/Cohesio.Catalog.Application/Cohesio.Catalog.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Application/Cohesio.Catalog.Application.csproj}</Info>
+  <Info>Visual Studio files resolved to absolute file path  (2/4) :
+    - from    {./src/Catalog/Cohesio.Catalog.Domain/Cohesio.Catalog.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Domain/Cohesio.Catalog.Domain.csproj}
+    - from    {./src/Catalog/Cohesio.Catalog.Infrastructure/Cohesio.Catalog.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Infrastructure/Cohesio.Catalog.Infrastructure.csproj}
+    - from    {./src/Catalog/Cohesio.Catalog.Presentation/Cohesio.Catalog.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Presentation/Cohesio.Catalog.Presentation.csproj}
+    - from    {./src/IAM/Cohesio.IAM.Application/Cohesio.IAM.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Application/Cohesio.IAM.Application.csproj}
+    - from    {./src/IAM/Cohesio.IAM.Domain/Cohesio.IAM.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Domain/Cohesio.IAM.Domain.csproj}
+    - from    {./src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj}
+    - from    {./src/IAM/Cohesio.IAM.Presentation/Cohesio.IAM.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Presentation/Cohesio.IAM.Presentation.csproj}
+    - from    {./src/Learning/Cohesio.Learning.Application/Cohesio.Learning.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Application/Cohesio.Learning.Application.csproj}
+    - from    {./src/Learning/Cohesio.Learning.Domain/Cohesio.Learning.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Domain/Cohesio.Learning.Domain.csproj}
+    - from    {./src/Learning/Cohesio.Learning.Infrastructure/Cohesio.Learning.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Infrastructure/Cohesio.Learning.Infrastructure.csproj}</Info>
+  <Info>Visual Studio files resolved to absolute file path  (3/4) :
+    - from    {./src/Learning/Cohesio.Learning.Presentation/Cohesio.Learning.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Presentation/Cohesio.Learning.Presentation.csproj}
+    - from    {./src/Offerings/Cohesio.Offerings.Application/Cohesio.Offerings.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Application/Cohesio.Offerings.Application.csproj}
+    - from    {./src/Offerings/Cohesio.Offerings.Domain/Cohesio.Offerings.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Domain/Cohesio.Offerings.Domain.csproj}
+    - from    {./src/Offerings/Cohesio.Offerings.Infrastructure/Cohesio.Offerings.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Infrastructure/Cohesio.Offerings.Infrastructure.csproj}
+    - from    {./src/Offerings/Cohesio.Offerings.Presentation/Cohesio.Offerings.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Presentation/Cohesio.Offerings.Presentation.csproj}
+    - from    {./src/People/Cohesio.People.Application/Cohesio.People.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Application/Cohesio.People.Application.csproj}
+    - from    {./src/People/Cohesio.People.Domain/Cohesio.People.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Domain/Cohesio.People.Domain.csproj}
+    - from    {./src/People/Cohesio.People.Infrastructure/Cohesio.People.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Infrastructure/Cohesio.People.Infrastructure.csproj}
+    - from    {./src/People/Cohesio.People.Presentation/Cohesio.People.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Presentation/Cohesio.People.Presentation.csproj}
+    - from    {./src/Tenancy/Cohesio.Tenancy.Application/Cohesio.Tenancy.Application.csproj}    to    {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Application/Cohesio.Tenancy.Application.csproj}</Info>
+  <Info>Visual Studio files resolved to absolute file path  (4/4) :
+    - from    {./src/Tenancy/Cohesio.Tenancy.Domain/Cohesio.Tenancy.Domain.csproj}    to    {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Domain/Cohesio.Tenancy.Domain.csproj}
+    - from    {./src/Tenancy/Cohesio.Tenancy.Infrastructure/Cohesio.Tenancy.Infrastructure.csproj}    to    {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Infrastructure/Cohesio.Tenancy.Infrastructure.csproj}
+    - from    {./src/Tenancy/Cohesio.Tenancy.Presentation/Cohesio.Tenancy.Presentation.csproj}    to    {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Presentation/Cohesio.Tenancy.Presentation.csproj}</Info>
+  <Info>Output directory resolved to absolute directory path: /home/ashry/Documents/Cohesio/NDependOut2</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/API/Cohesio.Api/Cohesio.Api.csproj}
+   /home/ashry/Documents/Cohesio/src/API/Cohesio.Api/bin/Debug/net10.0/Cohesio.Api.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/API/Cohesio.Api/Cohesio.Api.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Application/Cohesio.Billing.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Application/bin/Debug/net10.0/Cohesio.Billing.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Application/Cohesio.Billing.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Domain/Cohesio.Billing.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Domain/bin/Debug/net10.0/Cohesio.Billing.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Domain/Cohesio.Billing.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Infrastructure/Cohesio.Billing.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Infrastructure/bin/Debug/net10.0/Cohesio.Billing.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Infrastructure/Cohesio.Billing.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Presentation/Cohesio.Billing.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Presentation/bin/Debug/net10.0/Cohesio.Billing.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Billing/Cohesio.Billing.Presentation/Cohesio.Billing.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Application/Cohesio.BuildingBlocks.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Application/bin/Debug/net10.0/Cohesio.BuildingBlocks.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Application/Cohesio.BuildingBlocks.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Domain/Cohesio.BuildingBlocks.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Domain/bin/Debug/net10.0/Cohesio.BuildingBlocks.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Domain/Cohesio.BuildingBlocks.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure/Cohesio.BuildingBlocks.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure/bin/Debug/net10.0/Cohesio.BuildingBlocks.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Infrastructure/Cohesio.BuildingBlocks.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/Cohesio.BuildingBlocks.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/bin/Debug/net10.0/Cohesio.BuildingBlocks.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/BuildingBlocks/Cohesio.BuildingBlocks.Presentation/Cohesio.BuildingBlocks.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Application/Cohesio.Catalog.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Application/bin/Debug/net10.0/Cohesio.Catalog.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Application/Cohesio.Catalog.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Domain/Cohesio.Catalog.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Domain/bin/Debug/net10.0/Cohesio.Catalog.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Domain/Cohesio.Catalog.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Infrastructure/Cohesio.Catalog.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Infrastructure/bin/Debug/net10.0/Cohesio.Catalog.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Infrastructure/Cohesio.Catalog.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Presentation/Cohesio.Catalog.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Presentation/bin/Debug/net10.0/Cohesio.Catalog.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Catalog/Cohesio.Catalog.Presentation/Cohesio.Catalog.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Application/Cohesio.IAM.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Application/bin/Debug/net10.0/Cohesio.IAM.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Application/Cohesio.IAM.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Domain/Cohesio.IAM.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Domain/bin/Debug/net10.0/Cohesio.IAM.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Domain/Cohesio.IAM.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Infrastructure/bin/Debug/net10.0/Cohesio.IAM.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Infrastructure/Cohesio.IAM.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Presentation/Cohesio.IAM.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Presentation/bin/Debug/net10.0/Cohesio.IAM.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Presentation/Cohesio.IAM.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Application/Cohesio.Learning.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Application/bin/Debug/net10.0/Cohesio.Learning.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Application/Cohesio.Learning.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Domain/Cohesio.Learning.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Domain/bin/Debug/net10.0/Cohesio.Learning.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Domain/Cohesio.Learning.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Infrastructure/Cohesio.Learning.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Infrastructure/bin/Debug/net10.0/Cohesio.Learning.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Infrastructure/Cohesio.Learning.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Presentation/Cohesio.Learning.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Presentation/bin/Debug/net10.0/Cohesio.Learning.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Learning/Cohesio.Learning.Presentation/Cohesio.Learning.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Application/Cohesio.Offerings.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Application/bin/Debug/net10.0/Cohesio.Offerings.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Application/Cohesio.Offerings.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Domain/Cohesio.Offerings.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Domain/bin/Debug/net10.0/Cohesio.Offerings.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Domain/Cohesio.Offerings.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Infrastructure/Cohesio.Offerings.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Infrastructure/bin/Debug/net10.0/Cohesio.Offerings.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Infrastructure/Cohesio.Offerings.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Presentation/Cohesio.Offerings.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Presentation/bin/Debug/net10.0/Cohesio.Offerings.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Offerings/Cohesio.Offerings.Presentation/Cohesio.Offerings.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Application/Cohesio.People.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/People/Cohesio.People.Application/bin/Debug/net10.0/Cohesio.People.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Application/Cohesio.People.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Domain/Cohesio.People.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/People/Cohesio.People.Domain/bin/Debug/net10.0/Cohesio.People.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Domain/Cohesio.People.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Infrastructure/Cohesio.People.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/People/Cohesio.People.Infrastructure/bin/Debug/net10.0/Cohesio.People.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Infrastructure/Cohesio.People.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Presentation/Cohesio.People.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/People/Cohesio.People.Presentation/bin/Debug/net10.0/Cohesio.People.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/People/Cohesio.People.Presentation/Cohesio.People.Presentation.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Application/Cohesio.Tenancy.Application.csproj}
+   /home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Application/bin/Debug/net10.0/Cohesio.Tenancy.Application.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Application/Cohesio.Tenancy.Application.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Domain/Cohesio.Tenancy.Domain.csproj}
+   /home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Domain/bin/Debug/net10.0/Cohesio.Tenancy.Domain.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Domain/Cohesio.Tenancy.Domain.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Infrastructure/Cohesio.Tenancy.Infrastructure.csproj}
+   /home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Infrastructure/bin/Debug/net10.0/Cohesio.Tenancy.Infrastructure.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Infrastructure/Cohesio.Tenancy.Infrastructure.csproj}.</Info>
+  <Info>.NET Assembly resolved from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Presentation/Cohesio.Tenancy.Presentation.csproj}
+   /home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Presentation/bin/Debug/net10.0/Cohesio.Tenancy.Presentation.dll</Info>
+  <Info>No .NET Assembly filtered out from the Visual Studio project file {/home/ashry/Documents/Cohesio/src/Tenancy/Cohesio.Tenancy.Presentation/Cohesio.Tenancy.Presentation.csproj}.</Info>
+  <Info>Serial mode</Info>
+  <Info>.NET Assemblies loaded from {/usr/share/dotnet/shared/Microsoft.NETCore.App/10.0.14} 
+   System.Collections.Concurrent.dll   v10.0.0.0
+   System.Collections.dll   v10.0.0.0
+   System.ComponentModel.dll   v10.0.0.0
+   System.Data.Common.dll   v10.0.0.0
+   System.Linq.dll   v10.0.0.0
+   System.Linq.Expressions.dll   v10.0.0.0
+   System.Linq.Queryable.dll   v10.0.0.0
+   System.Memory.dll   v10.0.0.0
+   System.Net.Http.dll   v10.0.0.0
+   System.Net.Mail.dll   v10.0.0.0
+   System.Net.Primitives.dll   v10.0.0.0
+   System.Runtime.dll   v10.0.0.0
+   System.Runtime.InteropServices.dll   v10.0.0.0
+   System.Security.Claims.dll   v10.0.0.0
+   System.Security.Cryptography.dll   v10.0.0.0
+   System.Text.Encodings.Web.dll   v10.0.0.0
+   System.Text.Json.dll   v10.0.0.0
+   System.Text.RegularExpressions.dll   v10.0.0.0
+   System.Threading.dll   v10.0.0.0</Info>
+  <Info>.NET Assemblies loaded from {/usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.14}  [ 0 , 19 ]
+   Microsoft.AspNetCore.Authentication.dll   v10.0.0.0
+   Microsoft.AspNetCore.Authorization.dll   v10.0.0.0
+   Microsoft.AspNetCore.Authorization.Policy.dll   v10.0.0.0
+   Microsoft.AspNetCore.Cors.dll   v10.0.0.0
+   Microsoft.AspNetCore.Diagnostics.dll   v10.0.0.0
+   Microsoft.AspNetCore.Diagnostics.HealthChecks.dll   v10.0.0.0
+   Microsoft.AspNetCore.dll   v10.0.0.0
+   Microsoft.AspNetCore.Hosting.Abstractions.dll   v10.0.0.0
+   Microsoft.AspNetCore.Http.Abstractions.dll   v10.0.0.0
+   Microsoft.AspNetCore.Http.dll   v10.0.0.0
+   Microsoft.AspNetCore.Http.Extensions.dll   v10.0.0.0
+   Microsoft.AspNetCore.Http.Features.dll   v10.0.0.0
+   Microsoft.AspNetCore.Http.Results.dll   v10.0.0.0
+   Microsoft.AspNetCore.Identity.dll   v10.0.0.0
+   Microsoft.AspNetCore.Mvc.Abstractions.dll   v10.0.0.0
+   Microsoft.AspNetCore.Mvc.Core.dll   v10.0.0.0
+   Microsoft.AspNetCore.RateLimiting.dll   v10.0.0.0
+   Microsoft.AspNetCore.Routing.dll   v10.0.0.0
+   Microsoft.Extensions.Caching.Abstractions.dll   v10.0.0.0
+   Microsoft.Extensions.Configuration.Abstractions.dll   v10.0.0.0</Info>
+  <Info>.NET Assemblies loaded from {/usr/share/dotnet/shared/Microsoft.AspNetCore.App/10.0.14}  [ 20 , 33 ]
+   Microsoft.Extensions.Configuration.Binder.dll   v10.0.0.0
+   Microsoft.Extensions.Configuration.dll   v10.0.0.0
+   Microsoft.Extensions.DependencyInjection.Abstractions.dll   v10.0.0.0
+   Microsoft.Extensions.Diagnostics.HealthChecks.Abstractions.dll   v10.0.0.0
+   Microsoft.Extensions.Diagnostics.HealthChecks.dll   v10.0.0.0
+   Microsoft.Extensions.Hosting.Abstractions.dll   v10.0.0.0
+   Microsoft.Extensions.Http.dll   v10.0.0.0
+   Microsoft.Extensions.Identity.Core.dll   v10.0.0.0
+   Microsoft.Extensions.Identity.Stores.dll   v10.0.0.0
+   Microsoft.Extensions.Logging.Abstractions.dll   v10.0.0.0
+   Microsoft.Extensions.Options.ConfigurationExtensions.dll   v10.0.0.0
+   Microsoft.Extensions.Options.dll   v10.0.0.0
+   Microsoft.Extensions.Primitives.dll   v10.0.0.0
+   System.Threading.RateLimiting.dll   v10.0.0.0</Info>
+  <Info>1 131 source files parsed ; 2 source files not found ; all source files in-sync with PDB</Info>
+  <Info>0 code rule has been extracted from code.</Info>
+  <Info>No issue have been imported. No directory that contains issue files have been resolved from the project Cohesio</Info>
+  <Info>No dependency cycle detected in assemblies reference graph.</Info>
+  <Info>Do merge code generated by compiler into application code.</Info>
+  <Info>Analysis Results Retention: No previous analysis result older than 60 days found to delete.</Info>
+  <Info>Analyze dependencies of your application.</Info>
+  <Info>No SuppressMessageAttribute found in the analyzed code base. Since NDepend v2018.2 SuppressMessageAttribute can be used to suppress NDepend issues. Don't forget to set in your projects the compilation symbol CODE_ANALYSIS to use this attribute to suppress NDepend issues.</Info>
+  <Info>Persisting code model snapshot in {/home/ashry/Documents/Cohesio/NDependOut2/NDependAnalysisResult_Cohesio_2026Dec31_16h56m38.ndar}</Info>
+  <Warning>The source directory {/home/ashry/Documents/Cohesio/src/IAM/Cohesio.IAM.Domain/obj/Debug/net10.0/System.Text.RegularExpressions.Generator/System.Text.RegularExpressions.Generator.RegexGenerator} referenced by the PDB file of the assembly {Cohesio.IAM.Domain} can't be found.</Warning>
+  <Warning>The source directory {/home/ashry/Documents/Cohesio/src/API/Cohesio.Api/obj/Debug/net10.0/Microsoft.AspNetCore.OpenApi.SourceGenerators/Microsoft.AspNetCore.OpenApi.SourceGenerators.XmlCommentGenerator} referenced by the PDB file of the assembly {Cohesio.Api} can't be found.</Warning>
+  <Info>Log trend metrics values.</Info>
+  <Warning>Execution of 11 rules was skipped on both snapshots because they require code coverage data, which has not been imported in both baseline and newer code base snapshots:
+   Avoid decreasing code coverage by tests of types
+   Code should be tested
+   Complex Methods should be 100% tested
+   From now, all types added should be 100% covered by tests
+   Methods refactored should be tested
+   Methods should have a low C.R.A.P score
+   Namespaces almost 100% tested should be 100% tested
+   New Types and Methods should be tested
+   Types almost 100% tested should be 100% tested
+   Types tagged with FullCoveredAttribute should be 100% covered
+   Types that used to be 100% covered by tests should still be 100% covered</Warning>
+  <Warning>Execution of 3 quality gates was skipped on both snapshots because they require code coverage data, which has not been imported in both baseline and newer code base snapshots:
+   Percentage Coverage
+   Percentage Coverage on New Code
+   Percentage Coverage on Refactored Code</Warning>
+  <Info>Execute queries and rules</Info>
+  <Info>Output report projects</Info>
+  <Info>Output report source files</Info>
+  <Warning>The baseline versions of source files modified are not available in the report.
+Reason: Cannot find the file {SourceFiles.zip} in the analysis result directory {/home/ashry/Documents/Cohesio/NDependOut2}.
+Make sure that the NDepend Project Properties &gt; Analysis &gt; Zip Source Files setting is enabled.</Warning>
+  <Info>The report lists 324 sources files (0 new and 0 modified since the baseline) on a total of 1 133 source files for the application analyzed.
+See 'Project Properties &gt; Report' to adjust the set of source files listed in the report.</Info>
+  <Error>2 quality gates fail:
+  - 'Critical Rules Violated' value 4 rules greater than fail threshold 0 rules
+  - 'Debt Rating per Namespace' value 7 namespaces greater than fail threshold 0 namespaces</Error>
+  <Info>Building the report (standard, compressed).</Info>
+  <Info>NDepend analysis done. Duration: 00:28.168</Info>
+</InfoWarnings>

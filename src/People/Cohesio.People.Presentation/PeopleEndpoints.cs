@@ -62,6 +62,22 @@ public static class PeopleEndpoints
         .RequireAcademyPermission(PeoplePermissionCatalog.PersonsRead)
         .WithName("ListAcademyPersons");
 
+        group.MapGet("/persons/directory", async (Guid academyId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListPeopleDirectoryQuery(academyId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(PeoplePermissionCatalog.PersonsRead)
+        .WithName("ListAcademyPeopleDirectory");
+
+        group.MapGet("/persons/{personId:guid}", async (Guid academyId, Guid personId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new GetPersonDetailQuery(academyId, personId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(PeoplePermissionCatalog.PersonsRead)
+        .WithName("GetAcademyPersonDetail");
+
         group.MapPut("/persons/{personId:guid}/student-profile", async (Guid academyId, Guid personId, [FromBody] UpsertStudentProfileCommand command, [FromServices] ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command with { AcademyId = academyId, PersonId = personId }, ct);

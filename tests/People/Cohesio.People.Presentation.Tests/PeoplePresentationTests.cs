@@ -38,7 +38,9 @@ public sealed class PeoplePresentationTests
 
         Assert.Contains("/api/v1/academy/people/academies/{academyId:guid}/me", routes);
         Assert.Contains("/api/v1/academy/people/academies/{academyId:guid}/persons", routes);
-        Assert.Equal(7, routes.Count);
+        Assert.Contains("/api/v1/academy/people/academies/{academyId:guid}/persons/directory", routes);
+        Assert.Contains("/api/v1/academy/people/academies/{academyId:guid}/persons/{personId:guid}", routes);
+        Assert.Equal(9, routes.Count);
 
         var getMe = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/academy/people/academies/{academyId:guid}/me" && e.DisplayName?.Contains("GET") == true);
         Assert.Contains(

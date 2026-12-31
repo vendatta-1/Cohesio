@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Modules;
@@ -14,6 +15,10 @@ using Cohesio.IAM.Application.Academy.Errors;
 using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Domain.Academy.Accounts;
 using Cohesio.IAM.Domain.Academy.Memberships;
+using Cohesio.IAM.Domain.Academy.Permissions;
+using Cohesio.IAM.Domain.Academy.RoleAssignments;
+using Cohesio.IAM.Domain.Academy.Roles;
+using Cohesio.IAM.Domain.Academy.Scopes;
 using Cohesio.IAM.Infrastructure.Academy.Persistence;
 using Cohesio.IAM.Infrastructure.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -38,7 +43,8 @@ public sealed class AcademyAuthenticationService(
     IAuthNotificationDispatcher notificationDispatcher,
     IClock clock,
     ITenantEntitlementChecker? entitlementChecker = null,
-    IAcademyTenantLookup? academyTenantLookup = null) : IAcademyAuthenticationService
+    IAcademyTenantLookup? academyTenantLookup = null,
+    IAcademyPermissionCatalogProvider? permissionCatalogProvider = null) : IAcademyAuthenticationService
 {
     private static readonly string[] TotpAndRecoveryMethods = ["totp", "recovery_code"];
 
@@ -486,6 +492,63 @@ public sealed class AcademyAuthenticationService(
         var user = await userManager.FindByIdAsync(account.IdentityUserId.Value.ToString("D"));
         var membership = await membershipRepository.GetByAccountIdAsync(account.Id, cancellationToken);
 
+        IReadOnlyList<string> roleCodes = Array.Empty<string>();
+        IReadOnlyList<string> permissionCodes = Array.Empty<string>();
+
+        if (membership is not null && membership.IsEligibleForAuthorization)
+        {
+            var nowUtc = clock.UtcNow;
+            var assignments = await dbContext.RoleAssignments
+                .Where(a =>
+                    a.AcademyId == academyId &&
+                    a.MembershipId == membership.Id &&
+                    a.Status == AcademyRoleAssignmentStatus.Active)
+                .ToListAsync(cancellationToken);
+
+            var activeRoleIds = assignments
+                .Where(a =>
+                    a.EffectiveFromUtc <= nowUtc &&
+                    (!a.EffectiveUntilUtc.HasValue || a.EffectiveUntilUtc.Value > nowUtc))
+                .Select(a => a.RoleId)
+                .Distinct()
+                .ToList();
+
+            if (activeRoleIds.Count > 0)
+            {
+                var roles = await dbContext.Roles
+                    .Include(r => r.Permissions)
+                    .Where(r => r.AcademyId == academyId && activeRoleIds.Contains(r.Id))
+                    .ToListAsync(cancellationToken);
+
+                var activeRoles = roles.Where(r => r.IsActive).ToList();
+                roleCodes = activeRoles
+                    .Select(r => r.Code.Value)
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                    .ToArray();
+
+                var permissionIds = activeRoles
+                    .SelectMany(r => r.Permissions)
+                    .Select(rp => rp.AcademyPermissionId)
+                    .Distinct()
+                    .ToList();
+
+                if (permissionIds.Count > 0)
+                {
+                    var permissions = await dbContext.Permissions
+                        .Where(p => permissionIds.Contains(p.Id))
+                        .ToListAsync(cancellationToken);
+
+                    permissionCodes = permissions
+                        .Where(p => p.IsActive)
+                        .Select(p => p.Code.Value)
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                        .ToArray();
+                }
+            }
+        }
+
         return Result.Success(new AcademyCurrentAccountDto(
             academyId,
             account.Id.Value,
@@ -495,7 +558,9 @@ public sealed class AcademyAuthenticationService(
             account.Status,
             membership?.Id.Value,
             membership?.Status,
-            user is not null && await userManager.GetTwoFactorEnabledAsync(user)));
+            user is not null && await userManager.GetTwoFactorEnabledAsync(user),
+            roleCodes,
+            permissionCodes));
     }
 
     /// <inheritdoc />
@@ -873,6 +938,191 @@ public sealed class AcademyAuthenticationService(
 
         return Result.Success(account.Id.Value);
     }
+
+    /// <inheritdoc />
+    public async Task<Result<Guid>> BootstrapAdministratorAsync(
+        Guid academyId,
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference initiator,
+        bool requireEmailConfirmation = true,
+        CancellationToken cancellationToken = default)
+    {
+        var nowUtc = clock.UtcNow;
+        var academySystemActor = new ActorReference(
+            initiator.ActorId,
+            ActorType.System,
+            IdentityContext.Academy,
+            academyId);
+
+        var descriptors = permissionCatalogProvider?.GetAll() ?? BuildFallbackAcademyPermissions();
+        var existingPermissions = await dbContext.Permissions.ToListAsync(cancellationToken);
+        var permissionByCode = existingPermissions.ToDictionary(p => p.Code.Value, StringComparer.OrdinalIgnoreCase);
+
+        var permissionsAdded = false;
+        foreach (var descriptor in descriptors)
+        {
+            if (permissionByCode.ContainsKey(descriptor.Code))
+                continue;
+
+            var permission = AcademyPermission.Create(
+                AcademyPermissionId.New(),
+                new AcademyPermissionCode(descriptor.Code),
+                descriptor.Name,
+                $"Academy capability '{descriptor.Code}'.",
+                module: descriptor.Module,
+                nowUtc,
+                academySystemActor);
+
+            dbContext.Permissions.Add(permission);
+            permissionByCode[descriptor.Code] = permission;
+            permissionsAdded = true;
+        }
+
+        if (permissionsAdded)
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+        var roles = await dbContext.Roles
+            .Include(r => r.Permissions)
+            .Where(r => r.AcademyId == academyId)
+            .ToListAsync(cancellationToken);
+
+        var academyAdminRole = roles.FirstOrDefault(r => string.Equals(r.Code.Value, "academy_admin", StringComparison.OrdinalIgnoreCase));
+        if (academyAdminRole is null)
+        {
+            academyAdminRole = AcademyRole.Create(
+                AcademyRoleId.New(),
+                academyId,
+                new AcademyRoleCode("academy_admin"),
+                "Academy Administrator",
+                "Protected system-defined Academy Administrator role with full Academy IAM and LMS capabilities.",
+                isSystemRole: true,
+                isProtected: true,
+                nowUtc,
+                academySystemActor);
+
+            dbContext.Roles.Add(academyAdminRole);
+        }
+
+        foreach (var permission in permissionByCode.Values.Where(p => p.IsActive))
+        {
+            if (!academyAdminRole.HasPermission(permission.Id))
+                academyAdminRole.AddPermission(permission, nowUtc, academySystemActor);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var provisionResult = await ProvisionAccountAsync(
+            academyId,
+            email,
+            displayName,
+            initialPassword,
+            activateImmediately,
+            academySystemActor,
+            requireEmailConfirmation,
+            cancellationToken);
+
+        if (provisionResult.IsFailure)
+            return Result.Failure<Guid>(provisionResult.Error);
+
+        var accountId = provisionResult.Value;
+        var membership = await membershipRepository.GetByAccountIdAsync(
+            new AcademyAccountId(accountId),
+            cancellationToken);
+
+        if (membership is null)
+            return Result.Failure<Guid>(AcademyIamErrors.DomainRuleViolation("Membership could not be resolved for the newly provisioned Academy administrator."));
+
+        var assignment = AcademyRoleAssignment.Create(
+            AcademyRoleAssignmentId.New(),
+            academyId,
+            membership.Id,
+            academyAdminRole.Id,
+            AcademyScope.ForAcademy(academyId),
+            nowUtc,
+            nowUtc,
+            effectiveUntilUtc: null,
+            academySystemActor,
+            activateImmediately: true);
+
+        dbContext.RoleAssignments.Add(assignment);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(accountId);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<AcademyAdministratorDto>>> ListAdministratorsAsync(
+        Guid academyId,
+        CancellationToken cancellationToken = default)
+    {
+        var roles = await dbContext.Roles
+            .Where(r => r.AcademyId == academyId)
+            .ToListAsync(cancellationToken);
+
+        var adminRole = roles.FirstOrDefault(r => string.Equals(r.Code.Value, "academy_admin", StringComparison.OrdinalIgnoreCase));
+        if (adminRole is null)
+            return Result.Success<IReadOnlyList<AcademyAdministratorDto>>(Array.Empty<AcademyAdministratorDto>());
+
+        var assignments = await dbContext.RoleAssignments
+            .Where(a => a.AcademyId == academyId && a.RoleId == adminRole.Id && a.Status == AcademyRoleAssignmentStatus.Active)
+            .ToListAsync(cancellationToken);
+
+        if (assignments.Count == 0)
+            return Result.Success<IReadOnlyList<AcademyAdministratorDto>>(Array.Empty<AcademyAdministratorDto>());
+
+        var membershipIds = assignments.Select(a => a.MembershipId).Distinct().ToList();
+        var memberships = await dbContext.Memberships
+            .Where(m => m.AcademyId == academyId && membershipIds.Contains(m.Id))
+            .ToListAsync(cancellationToken);
+
+        var accountIds = memberships.Select(m => m.AcademyAccountId).Distinct().ToList();
+        var accounts = await dbContext.Accounts
+            .Where(a => a.AcademyId == academyId && accountIds.Contains(a.Id))
+            .ToListAsync(cancellationToken);
+
+        var identityUserIds = accounts.Select(a => a.IdentityUserId.Value).Distinct().ToList();
+        var users = await dbContext.Users
+            .Where(u => identityUserIds.Contains(u.Id))
+            .ToListAsync(cancellationToken);
+
+        var membershipById = memberships.ToDictionary(m => m.Id);
+        var accountById = accounts.ToDictionary(a => a.Id);
+        var userById = users.ToDictionary(u => u.Id);
+
+        var results = new List<AcademyAdministratorDto>();
+        foreach (var assignment in assignments.OrderByDescending(a => a.AssignedAtUtc))
+        {
+            if (!membershipById.TryGetValue(assignment.MembershipId, out var membership))
+                continue;
+            if (!accountById.TryGetValue(membership.AcademyAccountId, out var account))
+                continue;
+
+            userById.TryGetValue(account.IdentityUserId.Value, out var identityUser);
+            results.Add(new AcademyAdministratorDto(
+                AccountId: account.Id.Value,
+                AcademyId: academyId,
+                Email: identityUser?.Email ?? account.Email ?? string.Empty,
+                DisplayName: identityUser?.DisplayName,
+                EmailConfirmed: identityUser?.EmailConfirmed ?? account.EmailConfirmed,
+                AccountStatus: account.Status,
+                MembershipStatus: membership.Status,
+                RoleCode: adminRole.Code.Value,
+                RoleName: adminRole.Name,
+                AssignedAtUtc: assignment.AssignedAtUtc));
+        }
+
+        return Result.Success<IReadOnlyList<AcademyAdministratorDto>>(results);
+    }
+
+    private static IReadOnlyList<AcademyPermissionDescriptor> BuildFallbackAcademyPermissions() =>
+        typeof(AcademyPermissionCatalog)
+            .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .Where(f => f.IsLiteral && !f.IsInitOnly && f.FieldType == typeof(string))
+            .Select(f => new AcademyPermissionDescriptor((string)f.GetRawConstantValue()!, f.Name, "iam"))
+            .ToList();
 
     private async Task<Result> CheckAcademyUserQuotaAsync(Guid academyId, CancellationToken cancellationToken)
     {

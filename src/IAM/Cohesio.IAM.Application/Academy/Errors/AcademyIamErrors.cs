@@ -59,6 +59,12 @@ public static class AcademyIamErrors
     public static Error DelegationRequired(string reason) =>
         Error.Forbidden(AcademyIamErrorCodes.DelegationRequired, reason);
 
+    public static Error AcademyNotFound(Guid academyId) =>
+        Error.NotFound(AcademyIamErrorCodes.AcademyNotFound, $"Academy '{academyId}' was not found.");
+
+    public static Error OwnershipViolation(string message) =>
+        Error.Forbidden(AcademyIamErrorCodes.OwnershipViolation, message);
+
     public static Error DomainRuleViolation(string message) =>
         Error.Conflict(AcademyIamErrorCodes.DomainRuleViolation, message);
 }

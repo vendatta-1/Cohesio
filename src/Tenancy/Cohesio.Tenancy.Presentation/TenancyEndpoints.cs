@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
 using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
+using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Domain.Platform.Permissions;
 using Cohesio.IAM.Domain.Tenant.Permissions;
 using Cohesio.IAM.Presentation.Authorization;
@@ -36,6 +37,18 @@ public static class TenancyEndpoints
         .AllowAnonymous()
         .WithTags("Tenancy - Public Discovery")
         .WithName("ResolveAcademyByHostname");
+
+        app.MapGet("/api/v1/public/academies/{academyId:guid}", async (
+            Guid academyId,
+            [FromServices] ISender sender,
+            CancellationToken ct) =>
+        {
+            var result = await sender.Send(new GetPublicAcademyProfileQuery(academyId), ct);
+            return result.ToOkOrProblem();
+        })
+        .AllowAnonymous()
+        .WithTags("Tenancy - Public Discovery")
+        .WithName("GetPublicAcademyProfile");
 
         var platformTenants = app.MapGroup("/api/platform/v1/tenants")
             .WithTags("Platform Tenancy - Tenants")
@@ -130,6 +143,19 @@ public static class TenancyEndpoints
         })
         .RequireTenantPermission(TenantPermissionCatalog.AcademiesManage)
         .WithName("RegisterAcademyDomain");
+
+        app.MapGet("/api/v1/academy/tenancy/academies/{academyId:guid}/branches", async (
+            Guid academyId,
+            [FromServices] ISender sender,
+            CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListBranchesQuery(academyId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAuthorization(IamAuthorizationPolicies.AcademyAuthenticated)
+        .WithTags("Academy Tenancy - Branches")
+        .AddEndpointFilter<RequestLoggingEndpointFilter>()
+        .WithName("ListAcademyBranches");
 
         return app;
     }

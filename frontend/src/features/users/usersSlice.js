@@ -49,7 +49,7 @@ export const provisionUserThunk = createAsyncThunk(
           variant: 'success',
           title: requireEmailConfirmation ? 'Account created — verification email sent' : 'Identity provisioned',
           message: requireEmailConfirmation
-            ? `Welcome & confirmation email queued for ${email}. Check Mailpit (http://localhost:8025) to verify.`
+            ? `A welcome and email confirmation link has been sent to ${email}.`
             : `Created '${displayName}' (${email}) and activated immediately.`,
         })
       );
@@ -179,6 +179,7 @@ const usersSlice = createSlice({
     pageNumber: 1,
     loading: false,
     submitting: false,
+    lastCreatedId: null,
     error: null,
   },
   reducers: {
@@ -187,7 +188,11 @@ const usersSlice = createSlice({
       state.memberships = [];
       state.assignmentsBySubject = {};
       state.totalCount = 0;
+      state.lastCreatedId = null;
       state.error = null;
+    },
+    clearLastCreatedUser(state) {
+      state.lastCreatedId = null;
     },
   },
   extraReducers: (builder) => {
@@ -210,8 +215,9 @@ const usersSlice = createSlice({
       .addCase(provisionUserThunk.pending, (state) => {
         state.submitting = true;
       })
-      .addCase(provisionUserThunk.fulfilled, (state) => {
+      .addCase(provisionUserThunk.fulfilled, (state, action) => {
         state.submitting = false;
+        state.lastCreatedId = action.payload || null;
       })
       .addCase(provisionUserThunk.rejected, (state) => {
         state.submitting = false;
@@ -234,5 +240,5 @@ const usersSlice = createSlice({
   },
 });
 
-export const { resetUsersState } = usersSlice.actions;
+export const { resetUsersState, clearLastCreatedUser } = usersSlice.actions;
 export default usersSlice.reducer;

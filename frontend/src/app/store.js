@@ -4,6 +4,7 @@ import authReducer, { clearAuthSession, tokensRefreshed } from '../features/auth
 import usersReducer from '../features/users/usersSlice';
 import rolesReducer from '../features/roles/rolesSlice';
 import sessionsReducer from '../features/sessions/sessionsSlice';
+import lmsReducer from '../features/lms/lmsSlice';
 import { configureAuthBridge } from '../api/axiosClient';
 
 export const store = configureStore({
@@ -13,6 +14,7 @@ export const store = configureStore({
     users: usersReducer,
     roles: rolesReducer,
     sessions: sessionsReducer,
+    lms: lmsReducer,
   },
 });
 

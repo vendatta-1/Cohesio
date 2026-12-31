@@ -55,6 +55,6 @@ internal sealed class AcademyRoleConfiguration : IEntityTypeConfiguration<Academ
 
         builder.Navigation(x => x.Permissions).UsePropertyAccessMode(PropertyAccessMode.Field);
 
-        builder.HasIndex(x => x.Code).IsUnique();
+        builder.HasIndex(x => new { x.AcademyId, x.Code }).IsUnique();
     }
 }

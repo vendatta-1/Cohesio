@@ -90,8 +90,8 @@ export default function UserDetailDrawer({ user, open, onClose }) {
       dispatch(
         pushToast({
           variant: 'info',
-          title: 'Verification email queued',
-          message: `Sent a fresh confirmation link to ${email}. Inspect Mailpit at http://localhost:8025.`,
+          title: 'Verification email sent',
+          message: `A fresh confirmation link has been sent to ${email}.`,
         })
       );
     } catch (err) {

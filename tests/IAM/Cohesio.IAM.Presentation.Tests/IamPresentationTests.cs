@@ -176,6 +176,27 @@ public sealed class IamPresentationTests
         Assert.Contains(
             provisionAcademyAccount.Metadata.GetOrderedMetadata<IAuthorizeData>(),
             a => a.Policy == IamAuthorizationPolicies.AcademyPermission(AcademyPermissionCatalog.AccountsUpdate));
+
+        // Verify Tenant & Academy Administrator bootstrap endpoints and policies
+        var listAcademyAdmins = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/tenant-iam/academies/{academyId:guid}/administrators/" && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true);
+        Assert.Contains(
+            listAcademyAdmins.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.TenantPermission(TenantPermissionCatalog.AcademiesAdministratorsRead));
+
+        var bootstrapAcademyAdmin = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/tenant-iam/academies/{academyId:guid}/administrators/" && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
+        Assert.Contains(
+            bootstrapAcademyAdmin.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.TenantPermission(TenantPermissionCatalog.AcademiesAdministratorsInvite));
+
+        var listTenantAdmins = endpoints.Single(e => e.RoutePattern.RawText == "/api/platform/v1/tenants/{tenantId:guid}/administrators/" && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("GET") == true);
+        Assert.Contains(
+            listTenantAdmins.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.PlatformPermission(PlatformPermissionCatalog.TenantsView));
+
+        var bootstrapTenantAdmin = endpoints.Single(e => e.RoutePattern.RawText == "/api/platform/v1/tenants/{tenantId:guid}/administrators/" && e.Metadata.GetMetadata<HttpMethodMetadata>()?.HttpMethods.Contains("POST") == true);
+        Assert.Contains(
+            bootstrapTenantAdmin.Metadata.GetOrderedMetadata<IAuthorizeData>(),
+            a => a.Policy == IamAuthorizationPolicies.PlatformPermission(PlatformPermissionCatalog.TenantsManage));
     }
 
     [Fact]

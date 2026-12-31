@@ -161,13 +161,18 @@ const rolesSlice = createSlice({
     loading: false,
     mutatingPermissionId: null,
     submitting: false,
+    lastCreatedId: null,
     error: null,
   },
   reducers: {
     resetRolesState(state) {
       state.items = [];
       state.permissions = [];
+      state.lastCreatedId = null;
       state.error = null;
+    },
+    clearLastCreatedRole(state) {
+      state.lastCreatedId = null;
     },
   },
   extraReducers: (builder) => {
@@ -188,8 +193,9 @@ const rolesSlice = createSlice({
       .addCase(createRoleThunk.pending, (state) => {
         state.submitting = true;
       })
-      .addCase(createRoleThunk.fulfilled, (state) => {
+      .addCase(createRoleThunk.fulfilled, (state, action) => {
         state.submitting = false;
+        state.lastCreatedId = action.payload || null;
       })
       .addCase(createRoleThunk.rejected, (state) => {
         state.submitting = false;
@@ -223,5 +229,5 @@ const rolesSlice = createSlice({
   },
 });
 
-export const { resetRolesState } = rolesSlice.actions;
+export const { resetRolesState, clearLastCreatedRole } = rolesSlice.actions;
 export default rolesSlice.reducer;

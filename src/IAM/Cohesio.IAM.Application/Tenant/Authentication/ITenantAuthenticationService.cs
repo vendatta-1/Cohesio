@@ -180,4 +180,28 @@ public interface ITenantAuthenticationService
         ActorReference actor,
         bool requireEmailConfirmation = true,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Ensures the Tenant IAM permission catalog and system-defined <c>tenant_admin</c> role exist,
+    /// provisions a Tenant administrator account with membership in <paramref name="tenantId"/>,
+    /// assigns <c>tenant_admin</c> scoped to that Tenant, and optionally dispatches a verification email.
+    /// </summary>
+    Task<Result<Guid>> BootstrapAdministratorAsync(
+        Guid tenantId,
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference initiator,
+        bool requireEmailConfirmation = true,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Failure<Guid>(IamAuthErrors.InvalidCredentials()));
+
+    /// <summary>
+    /// Lists active administrators holding the system-defined <c>tenant_admin</c> role in <paramref name="tenantId"/>.
+    /// </summary>
+    Task<Result<IReadOnlyList<TenantAdministratorDto>>> ListAdministratorsAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result.Success<IReadOnlyList<TenantAdministratorDto>>(Array.Empty<TenantAdministratorDto>()));
 }

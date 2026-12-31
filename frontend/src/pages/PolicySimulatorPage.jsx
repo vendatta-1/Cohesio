@@ -4,7 +4,7 @@ import { fetchUsersAndMembershipsThunk } from '../features/users/usersSlice';
 import { fetchRolesAndPermissionsThunk } from '../features/roles/rolesSlice';
 import { iamApi } from '../api/iamApi';
 import { extractApiError } from '../api/axiosClient';
-import { DEFAULT_IDS, IDENTITY_CONTEXTS, PERMISSION_CATALOGS, SCOPE_OPTIONS } from '../constants/iamConstants';
+import { IDENTITY_CONTEXTS, PERMISSION_CATALOGS, SCOPE_OPTIONS } from '../constants/iamConstants';
 import CopyIdChip from '../components/common/CopyIdChip';
 import AlertBanner from '../components/common/AlertBanner';
 
@@ -72,7 +72,7 @@ export default function PolicySimulatorPage() {
   const handleScopeChange = (val) => {
     const num = Number(val);
     setScopeType(num);
-    if (context === 'academy' && num === 2) setScopeId(DEFAULT_IDS.branchId);
+    if (context === 'academy' && num === 2) setScopeId('');
     else if (context === 'academy' && num === 1) setScopeId(academyId);
     else if (context === 'tenant' && num === 1) setScopeId(tenantId);
     else if (context === 'tenant' && num === 2) setScopeId(academyId);

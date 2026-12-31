@@ -325,12 +325,12 @@ namespace Cohesio.IAM.Infrastructure.Academy.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_accounts_identity_user_id");
 
-                    b.HasIndex("NormalizedLoginIdentifier")
-                        .IsUnique()
-                        .HasDatabaseName("ix_accounts_normalized_login_identifier");
-
                     b.HasIndex("Status")
                         .HasDatabaseName("ix_accounts_status");
+
+                    b.HasIndex("AcademyId", "NormalizedLoginIdentifier")
+                        .IsUnique()
+                        .HasDatabaseName("ix_accounts_academy_id_normalized_login_identifier");
 
                     b.ToTable("accounts", "academy_iam");
                 });
@@ -655,9 +655,9 @@ namespace Cohesio.IAM.Infrastructure.Academy.Persistence.Migrations
                     b.HasKey("Id")
                         .HasName("pk_roles");
 
-                    b.HasIndex("Code")
+                    b.HasIndex("AcademyId", "Code")
                         .IsUnique()
-                        .HasDatabaseName("ix_roles_code");
+                        .HasDatabaseName("ix_roles_academy_id_code");
 
                     b.ToTable("roles", "academy_iam");
                 });

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
+  clearLastCreatedRole,
   fetchRolesAndPermissionsThunk,
   toggleRolePermissionThunk,
   transitionRoleLifecycleThunk,
@@ -18,7 +19,7 @@ function statusText(status) {
 export default function RolesPage() {
   const dispatch = useDispatch();
   const { context } = useSelector((s) => s.auth);
-  const { items: roles, permissions, loading, mutatingPermissionId, error } = useSelector((s) => s.roles);
+  const { items: roles, permissions, loading, mutatingPermissionId, error, lastCreatedId } = useSelector((s) => s.roles);
   const ctxMeta = IDENTITY_CONTEXTS[context];
 
   const [selectedRoleId, setSelectedRoleId] = useState(null);
@@ -31,10 +32,16 @@ export default function RolesPage() {
   }, [dispatch, context]);
 
   useEffect(() => {
+    if (lastCreatedId && roles.some((r) => r.id === lastCreatedId)) {
+      setSelectedRoleId(lastCreatedId);
+      const t = setTimeout(() => dispatch(clearLastCreatedRole()), 2200);
+      return () => clearTimeout(t);
+    }
     if (roles.length > 0 && (!selectedRoleId || !roles.some((r) => r.id === selectedRoleId))) {
       setSelectedRoleId(roles[0].id);
     }
-  }, [roles, selectedRoleId]);
+    return undefined;
+  }, [roles, selectedRoleId, lastCreatedId, dispatch]);
 
   const filteredRoles = useMemo(() => {
     const q = roleSearch.trim().toLowerCase();
@@ -141,7 +148,7 @@ export default function RolesPage() {
                   return (
                     <div
                       key={r.id}
-                      className={`coh-role-item ${isSelected ? 'selected' : ''}`}
+                      className={`coh-role-item ${isSelected ? 'selected' : ''} ${r.id === lastCreatedId ? 'coh-arise' : ''}`}
                       onClick={() => setSelectedRoleId(r.id)}
                     >
                       <div className="d-flex align-items-center justify-content-between gap-2 mb-1">

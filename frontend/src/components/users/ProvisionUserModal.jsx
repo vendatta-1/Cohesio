@@ -178,11 +178,8 @@ export default function ProvisionUserModal({ open, onClose }) {
         {requireEmailConfirmation ? (
           <div className="p-2 px-3 rounded bg-primary bg-opacity-10 border border-primary-subtle small text-dark mb-4">
             <i className="bi bi-envelope-check me-2 text-primary" />
-            Account starts as <strong>Pending</strong>. The user must click the confirmation link in{' '}
-            <a href="http://localhost:8025" target="_blank" rel="noreferrer" className="fw-semibold">
-              Mailpit (localhost:8025)
-            </a>{' '}
-            before signing in.
+            Account starts as <strong>Pending</strong>. The user will receive a welcome email with a
+            confirmation link and must verify their address before signing in.
           </div>
         ) : (
           <div className="form-check form-switch mb-4">

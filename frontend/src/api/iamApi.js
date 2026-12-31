@@ -583,6 +583,45 @@ export const iamApi = {
     });
   },
 
+  // ---------------- TENANT & ACADEMY ADMINISTRATOR BOOTSTRAP ----------------
+  listAcademyAdministrators(academyId) {
+    return axiosClient.get(`/api/v1/tenant-iam/academies/${academyId}/administrators`);
+  },
+
+  bootstrapAcademyAdministrator({
+    academyId,
+    email,
+    displayName,
+    initialPassword,
+    activateImmediately = true,
+    requireEmailConfirmation = true,
+  }) {
+    return axiosClient.post(
+      `/api/v1/tenant-iam/academies/${academyId}/administrators`,
+      { academyId, email, displayName, initialPassword, activateImmediately, requireEmailConfirmation },
+      { idempotent: true }
+    );
+  },
+
+  listTenantAdministrators(tenantId) {
+    return axiosClient.get(`/api/platform/v1/tenants/${tenantId}/administrators`);
+  },
+
+  bootstrapTenantAdministrator({
+    tenantId,
+    email,
+    displayName,
+    initialPassword,
+    activateImmediately = true,
+    requireEmailConfirmation = true,
+  }) {
+    return axiosClient.post(
+      `/api/platform/v1/tenants/${tenantId}/administrators`,
+      { tenantId, email, displayName, initialPassword, activateImmediately, requireEmailConfirmation },
+      { idempotent: true }
+    );
+  },
+
   // ---------------- BILLING, PLANS, QUOTAS & INVOICES ----------------
   listPublicPlans() {
     return axiosClient.get('/api/v1/public/plans', { skipAuth: true });

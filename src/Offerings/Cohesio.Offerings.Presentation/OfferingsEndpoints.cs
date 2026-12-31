@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Idempotency;
 using Cohesio.BuildingBlocks.Presentation.Filters;
 using Cohesio.BuildingBlocks.Presentation.Results;
+using Cohesio.IAM.Application.Authentication;
 using Cohesio.IAM.Presentation.Authorization;
 using Cohesio.Offerings.Application.Availability;
 using Cohesio.Offerings.Application.Cohorts;
@@ -37,6 +38,14 @@ public static class OfferingsEndpoints
         var staff = app.MapGroup("/api/v1/academy/offerings/academies/{academyId:guid}")
             .WithTags("Academy Course Offerings")
             .AddEndpointFilter<RequestLoggingEndpointFilter>();
+
+        staff.MapGet("/branch-availabilities", async (Guid academyId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListBranchAvailabilitiesQuery(academyId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(OfferingsPermissionCatalog.OfferingsRead)
+        .WithName("ListBranchCourseAvailabilities");
 
         staff.MapPost("/branch-availabilities", async (Guid academyId, [FromBody] RequestBranchAvailabilityCommand command, [FromServices] ISender sender, CancellationToken ct) =>
         {
@@ -79,6 +88,14 @@ public static class OfferingsEndpoints
         .RequireAcademyPermission(OfferingsPermissionCatalog.OfferingsPublish)
         .WithName("PublishCourseOffering");
 
+        staff.MapGet("/offerings/{offeringId:guid}/instructors", async (Guid academyId, Guid offeringId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListOfferingInstructorsQuery(academyId, offeringId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(OfferingsPermissionCatalog.OfferingsRead)
+        .WithName("ListOfferingInstructors");
+
         staff.MapPost("/offerings/{offeringId:guid}/instructors", async (Guid academyId, Guid offeringId, [FromBody] AssignOfferingInstructorCommand command, [FromServices] ISender sender, CancellationToken ct) =>
         {
             var result = await sender.Send(command with { AcademyId = academyId, OfferingId = offeringId }, ct);
@@ -86,6 +103,14 @@ public static class OfferingsEndpoints
         })
         .RequireAcademyPermission(OfferingsPermissionCatalog.OfferingsManage)
         .WithName("AssignOfferingInstructor");
+
+        staff.MapGet("/offerings/{offeringId:guid}/cohorts", async (Guid academyId, Guid offeringId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListOfferingCohortsQuery(academyId, offeringId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAcademyPermission(OfferingsPermissionCatalog.OfferingsRead)
+        .WithName("ListOfferingCohorts");
 
         staff.MapPost("/offerings/{offeringId:guid}/cohorts", async (Guid academyId, Guid offeringId, [FromBody] CreateCohortCommand command, [FromServices] ISender sender, CancellationToken ct) =>
         {
@@ -103,6 +128,14 @@ public static class OfferingsEndpoints
         })
         .RequireAcademyPermission(OfferingsPermissionCatalog.OfferingsPublish)
         .WithName("PublishOfferingCohort");
+
+        staff.MapGet("/cohorts/{cohortId:guid}/sessions", async (Guid academyId, Guid cohortId, [FromServices] ISender sender, CancellationToken ct) =>
+        {
+            var result = await sender.Send(new ListCohortSessionsQuery(academyId, cohortId), ct);
+            return result.ToOkOrProblem();
+        })
+        .RequireAuthorization(IamAuthorizationPolicies.AcademyAuthenticated)
+        .WithName("ListCohortSessions");
 
         staff.MapPost("/cohorts/{cohortId:guid}/sessions", async (Guid academyId, Guid cohortId, [FromBody] ScheduleCohortSessionCommand command, [FromServices] ISender sender, CancellationToken ct) =>
         {

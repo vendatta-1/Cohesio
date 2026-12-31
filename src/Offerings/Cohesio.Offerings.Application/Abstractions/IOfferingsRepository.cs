@@ -27,4 +27,16 @@ public interface IOfferingsRepository
     Task AddCohortAsync(Cohort cohort, CancellationToken ct = default);
 
     Task AddSessionAsync(ScheduledSession session, CancellationToken ct = default);
+
+    Task<IReadOnlyList<BranchCourseAvailability>> ListAvailabilitiesAsync(Guid academyId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<BranchCourseAvailability>>(Array.Empty<BranchCourseAvailability>());
+
+    Task<IReadOnlyList<Cohort>> ListCohortsByOfferingAsync(Guid academyId, Guid offeringId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<Cohort>>(Array.Empty<Cohort>());
+
+    Task<IReadOnlyList<OfferingInstructorAssignment>> ListInstructorsByOfferingAsync(Guid academyId, Guid offeringId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<OfferingInstructorAssignment>>(Array.Empty<OfferingInstructorAssignment>());
+
+    Task<IReadOnlyList<ScheduledSession>> ListSessionsByCohortAsync(Guid academyId, Guid cohortId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<ScheduledSession>>(Array.Empty<ScheduledSession>());
 }

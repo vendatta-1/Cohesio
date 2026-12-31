@@ -58,6 +58,15 @@ export default function BillingPage() {
   const [pMaxBranches, setPMaxBranches] = useState('15');
   const [pMaxUsers, setPMaxUsers] = useState('1000');
 
+  // Platform Publish New Version modal
+  const [versionPlan, setVersionPlan] = useState(null);
+  const [vPrice, setVPrice] = useState('99');
+  const [vCurrency, setVCurrency] = useState('USD');
+  const [vInterval, setVInterval] = useState(1);
+  const [vMaxAcademies, setVMaxAcademies] = useState('10');
+  const [vMaxBranches, setVMaxBranches] = useState('15');
+  const [vMaxUsers, setVMaxUsers] = useState('1000');
+
   // Record Payment modal
   const [payInvoice, setPayInvoice] = useState(null);
   const [payProvider, setPayProvider] = useState('Manual');
@@ -116,6 +125,37 @@ export default function BillingPage() {
       setPCode('');
       setPName('');
       setPDesc('');
+      await loadData();
+    } catch (err) {
+      setError(extractApiError(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePublishVersion = async (e) => {
+    e.preventDefault();
+    if (!versionPlan) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await iamApi.publishPlanVersion({
+        planId: versionPlan.id,
+        price: vPrice,
+        currency: vCurrency,
+        billingInterval: vInterval,
+        maxAcademies: vMaxAcademies,
+        maxBranchesPerAcademy: vMaxBranches,
+        maxUsers: vMaxUsers,
+      });
+      dispatch(
+        pushToast({
+          variant: 'success',
+          title: 'New plan version published',
+          message: `Updated pricing & quotas for '${versionPlan.name}'.`,
+        })
+      );
+      setVersionPlan(null);
       await loadData();
     } catch (err) {
       setError(extractApiError(err));
@@ -312,6 +352,23 @@ export default function BillingPage() {
                         </ul>
                       </div>
 
+                      {context === 'platform' && (
+                        <button
+                          type="button"
+                          className="btn btn-outline-primary btn-sm w-100"
+                          onClick={() => {
+                            setVersionPlan(p);
+                            setVPrice(String(p.price ?? 0));
+                            setVCurrency(p.currency || 'USD');
+                            setVInterval(p.billingInterval || 1);
+                            setVMaxAcademies(String(p.maxAcademies ?? 10));
+                            setVMaxBranches(String(p.maxBranchesPerAcademy ?? 15));
+                            setVMaxUsers(String(p.maxUsers ?? 1000));
+                          }}
+                        >
+                          <i className="bi bi-arrow-up-circle me-1" /> Publish New Version
+                        </button>
+                      )}
                       {context === 'tenant' && p.currentPlanVersionId && (
                         <button
                           type="button"
@@ -448,6 +505,53 @@ export default function BillingPage() {
       </AppModal>
 
       {/* Record Payment Modal */}
+      <AppModal
+        open={Boolean(versionPlan)}
+        title={`Publish New Version — ${versionPlan?.name || ''}`}
+        subtitle="Creates an immutable new commercial version and supersedes the current one."
+        onClose={() => setVersionPlan(null)}
+      >
+        <form onSubmit={handlePublishVersion}>
+          <div className="row g-2 mb-3">
+            <div className="col-4">
+              <label className="form-label small fw-semibold">Price</label>
+              <input type="number" step="0.01" className="form-control form-control-sm" value={vPrice} onChange={(e) => setVPrice(e.target.value)} required />
+            </div>
+            <div className="col-4">
+              <label className="form-label small fw-semibold">Currency</label>
+              <input className="form-control form-control-sm font-mono" value={vCurrency} onChange={(e) => setVCurrency(e.target.value)} required />
+            </div>
+            <div className="col-4">
+              <label className="form-label small fw-semibold">Interval</label>
+              <select className="form-select form-select-sm" value={vInterval} onChange={(e) => setVInterval(Number(e.target.value))}>
+                <option value={1}>Monthly</option>
+                <option value={2}>Yearly</option>
+              </select>
+            </div>
+          </div>
+          <div className="row g-2 mb-4">
+            <div className="col-4">
+              <label className="form-label small fw-semibold">Max Academies</label>
+              <input type="number" min="1" className="form-control form-control-sm" value={vMaxAcademies} onChange={(e) => setVMaxAcademies(e.target.value)} required />
+            </div>
+            <div className="col-4">
+              <label className="form-label small fw-semibold">Max Branches</label>
+              <input type="number" min="1" className="form-control form-control-sm" value={vMaxBranches} onChange={(e) => setVMaxBranches(e.target.value)} required />
+            </div>
+            <div className="col-4">
+              <label className="form-label small fw-semibold">Max Users</label>
+              <input type="number" min="1" className="form-control form-control-sm" value={vMaxUsers} onChange={(e) => setVMaxUsers(e.target.value)} required />
+            </div>
+          </div>
+          <div className="d-flex justify-content-end gap-2">
+            <button type="button" className="btn btn-light border btn-sm" onClick={() => setVersionPlan(null)}>Cancel</button>
+            <button type="submit" className="btn btn-primary btn-sm px-3" disabled={submitting}>
+              {submitting ? 'Publishing...' : 'Publish Version'}
+            </button>
+          </div>
+        </form>
+      </AppModal>
+
       <AppModal open={Boolean(payInvoice)} title="Record Invoice Payment" size="sm" onClose={() => setPayInvoice(null)}>
         <form onSubmit={handleRecordPayment}>
           <div className="mb-3 small text-muted">

@@ -58,4 +58,16 @@ public sealed class OfferingsRepository(OfferingsDbContext db) : IOfferingsRepos
 
     public Task AddSessionAsync(ScheduledSession session, CancellationToken ct = default) =>
         db.ScheduledSessions.AddAsync(session, ct).AsTask();
+
+    public async Task<IReadOnlyList<BranchCourseAvailability>> ListAvailabilitiesAsync(Guid academyId, CancellationToken ct = default) =>
+        await db.BranchCourseAvailabilities.AsNoTracking().Where(x => x.AcademyId == academyId).OrderByDescending(x => x.CreatedAtUtc).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<Cohort>> ListCohortsByOfferingAsync(Guid academyId, Guid offeringId, CancellationToken ct = default) =>
+        await db.Cohorts.AsNoTracking().Where(x => x.AcademyId == academyId && x.CourseOfferingId == offeringId).OrderBy(x => x.StartsAtUtc).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<OfferingInstructorAssignment>> ListInstructorsByOfferingAsync(Guid academyId, Guid offeringId, CancellationToken ct = default) =>
+        await db.InstructorAssignments.AsNoTracking().Where(x => x.AcademyId == academyId && x.CourseOfferingId == offeringId && x.IsActive).OrderBy(x => x.CreatedAtUtc).ToListAsync(ct);
+
+    public async Task<IReadOnlyList<ScheduledSession>> ListSessionsByCohortAsync(Guid academyId, Guid cohortId, CancellationToken ct = default) =>
+        await db.ScheduledSessions.AsNoTracking().Where(x => x.AcademyId == academyId && x.CohortId == cohortId).OrderBy(x => x.StartsAtUtc).ToListAsync(ct);
 }

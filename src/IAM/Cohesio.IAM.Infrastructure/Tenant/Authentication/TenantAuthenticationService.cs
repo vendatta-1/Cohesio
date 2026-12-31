@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Cohesio.BuildingBlocks.Application.Abstractions.Modules;
@@ -15,6 +16,10 @@ using Cohesio.IAM.Application.Tenant.Errors;
 using Cohesio.IAM.Application.Tenant.Memberships;
 using Cohesio.IAM.Domain.Tenant.Accounts;
 using Cohesio.IAM.Domain.Tenant.Memberships;
+using Cohesio.IAM.Domain.Tenant.Permissions;
+using Cohesio.IAM.Domain.Tenant.RoleAssignments;
+using Cohesio.IAM.Domain.Tenant.Roles;
+using Cohesio.IAM.Domain.Tenant.Scopes;
 using Cohesio.IAM.Infrastructure.Authentication;
 using Cohesio.IAM.Infrastructure.Tenant.Persistence;
 using Microsoft.AspNetCore.Identity;
@@ -804,6 +809,189 @@ public sealed class TenantAuthenticationService(
         }
 
         return Result.Success(account.Id.Value);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<Guid>> BootstrapAdministratorAsync(
+        Guid tenantId,
+        string email,
+        string displayName,
+        string initialPassword,
+        bool activateImmediately,
+        ActorReference initiator,
+        bool requireEmailConfirmation = true,
+        CancellationToken cancellationToken = default)
+    {
+        var nowUtc = clock.UtcNow;
+        var platformSystemActor = new ActorReference(initiator.ActorId, ActorType.System, IdentityContext.Platform);
+
+        var existingPermissions = await dbContext.Permissions.ToListAsync(cancellationToken);
+        var permissionByCode = existingPermissions.ToDictionary(p => p.Code.Value, StringComparer.OrdinalIgnoreCase);
+
+        var constants = typeof(TenantPermissionCatalog)
+            .GetFields(BindingFlags.Public | BindingFlags.Static | BindingFlags.FlattenHierarchy)
+            .Where(f => f.IsLiteral && !f.IsInitOnly && f.FieldType == typeof(string))
+            .Select(f => (Name: f.Name, Code: (string)f.GetRawConstantValue()!))
+            .ToList();
+
+        var permissionsAdded = false;
+        foreach (var (name, code) in constants)
+        {
+            if (permissionByCode.ContainsKey(code))
+                continue;
+
+            var segments = code.Split('.', StringSplitOptions.RemoveEmptyEntries);
+            var category = segments.Length >= 2 && segments[0].Equals("tenant", StringComparison.OrdinalIgnoreCase)
+                ? segments[1]
+                : (segments.Length > 0 ? segments[0] : "tenant");
+
+            var permission = TenantPermission.Create(
+                TenantPermissionId.New(),
+                new TenantPermissionCode(code),
+                name,
+                $"Tenant capability '{code}'.",
+                category,
+                nowUtc,
+                platformSystemActor);
+
+            dbContext.Permissions.Add(permission);
+            permissionByCode[code] = permission;
+            permissionsAdded = true;
+        }
+
+        if (permissionsAdded)
+            await dbContext.SaveChangesAsync(cancellationToken);
+
+        var roles = await dbContext.Roles
+            .Include(r => r.Permissions)
+            .ToListAsync(cancellationToken);
+
+        var tenantAdminRole = roles.FirstOrDefault(r =>
+            string.Equals(r.Code.Value, "tenant_admin", StringComparison.OrdinalIgnoreCase) &&
+            r.Origin == TenantRoleOrigin.SystemDefined);
+
+        if (tenantAdminRole is null)
+        {
+            tenantAdminRole = TenantRole.CreateSystemDefined(
+                TenantRoleId.New(),
+                new TenantRoleCode("tenant_admin"),
+                "Tenant Administrator",
+                "System-defined Tenant Administrator role with full Tenant IAM catalog capabilities.",
+                nowUtc,
+                platformSystemActor);
+
+            dbContext.Roles.Add(tenantAdminRole);
+        }
+
+        foreach (var permission in permissionByCode.Values.Where(p => p.IsActive))
+        {
+            if (!tenantAdminRole.HasPermission(permission.Id))
+                tenantAdminRole.AddPermission(permission, nowUtc, platformSystemActor);
+        }
+
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        var provisionResult = await ProvisionAccountAsync(
+            email,
+            displayName,
+            initialPassword,
+            initialTenantId: tenantId,
+            activateImmediately,
+            platformSystemActor,
+            requireEmailConfirmation,
+            cancellationToken);
+
+        if (provisionResult.IsFailure)
+            return Result.Failure<Guid>(provisionResult.Error);
+
+        var accountId = provisionResult.Value;
+        var accountDomainId = new TenantAccountId(accountId);
+        var membership = await dbContext.Memberships
+            .FirstOrDefaultAsync(m => m.TenantAccountId == accountDomainId && m.TenantId == tenantId, cancellationToken);
+
+        if (membership is null)
+            return Result.Failure<Guid>(TenantIamErrors.DomainRuleViolation("Membership could not be resolved for the newly provisioned Tenant administrator."));
+
+        var assignment = TenantRoleAssignment.Create(
+            TenantRoleAssignmentId.New(),
+            tenantId,
+            membership.Id,
+            tenantAdminRole.Id,
+            TenantScope.ForTenant(tenantId),
+            nowUtc,
+            nowUtc,
+            effectiveUntilUtc: null,
+            platformSystemActor,
+            activateImmediately: true);
+
+        dbContext.RoleAssignments.Add(assignment);
+        await dbContext.SaveChangesAsync(cancellationToken);
+
+        return Result.Success(accountId);
+    }
+
+    /// <inheritdoc />
+    public async Task<Result<IReadOnlyList<TenantAdministratorDto>>> ListAdministratorsAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default)
+    {
+        var roles = await dbContext.Roles.ToListAsync(cancellationToken);
+        var adminRole = roles.FirstOrDefault(r =>
+            string.Equals(r.Code.Value, "tenant_admin", StringComparison.OrdinalIgnoreCase) &&
+            r.Origin == TenantRoleOrigin.SystemDefined);
+
+        if (adminRole is null)
+            return Result.Success<IReadOnlyList<TenantAdministratorDto>>(Array.Empty<TenantAdministratorDto>());
+
+        var assignments = await dbContext.RoleAssignments
+            .Where(a => a.TenantId == tenantId && a.RoleId == adminRole.Id && a.Status == TenantRoleAssignmentStatus.Active)
+            .ToListAsync(cancellationToken);
+
+        if (assignments.Count == 0)
+            return Result.Success<IReadOnlyList<TenantAdministratorDto>>(Array.Empty<TenantAdministratorDto>());
+
+        var membershipIds = assignments.Select(a => a.MembershipId).Distinct().ToList();
+        var memberships = await dbContext.Memberships
+            .Where(m => m.TenantId == tenantId && membershipIds.Contains(m.Id))
+            .ToListAsync(cancellationToken);
+
+        var accountIds = memberships.Select(m => m.TenantAccountId).Distinct().ToList();
+        var accounts = await dbContext.Accounts
+            .Where(a => accountIds.Contains(a.Id))
+            .ToListAsync(cancellationToken);
+
+        var identityUserIds = accounts.Select(a => a.IdentityUserId.Value).Distinct().ToList();
+        var users = await dbContext.Users
+            .Where(u => identityUserIds.Contains(u.Id))
+            .ToListAsync(cancellationToken);
+
+        var membershipById = memberships.ToDictionary(m => m.Id);
+        var accountById = accounts.ToDictionary(a => a.Id);
+        var userById = users.ToDictionary(u => u.Id);
+
+        var results = new List<TenantAdministratorDto>();
+        foreach (var assignment in assignments.OrderByDescending(a => a.AssignedAtUtc))
+        {
+            if (!membershipById.TryGetValue(assignment.MembershipId, out var membership))
+                continue;
+            if (!accountById.TryGetValue(membership.TenantAccountId, out var account))
+                continue;
+
+            userById.TryGetValue(account.IdentityUserId.Value, out var identityUser);
+            results.Add(new TenantAdministratorDto(
+                AccountId: account.Id.Value,
+                TenantId: tenantId,
+                Email: identityUser?.Email ?? account.ContactEmail ?? string.Empty,
+                DisplayName: identityUser?.DisplayName ?? account.DisplayName,
+                EmailConfirmed: identityUser?.EmailConfirmed ?? false,
+                AccountStatus: account.Status,
+                MembershipStatus: membership.Status,
+                RoleCode: adminRole.Code.Value,
+                RoleName: adminRole.Name,
+                AssignedAtUtc: assignment.AssignedAtUtc));
+        }
+
+        return Result.Success<IReadOnlyList<TenantAdministratorDto>>(results);
     }
 
     private async Task<Result<Guid>> ResolveActiveTenantIdAsync(

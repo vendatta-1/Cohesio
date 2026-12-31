@@ -22,4 +22,13 @@ public interface IPeopleRepository
 
     Task<InstructorProfile?> GetInstructorProfileAsync(Guid personId, CancellationToken ct = default);
     Task AddInstructorProfileAsync(InstructorProfile profile, CancellationToken ct = default);
+
+    Task<IReadOnlyList<StudentProfile>> ListStudentProfilesAsync(Guid academyId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<StudentProfile>>(Array.Empty<StudentProfile>());
+
+    Task<IReadOnlyList<InstructorProfile>> ListInstructorProfilesAsync(Guid academyId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<InstructorProfile>>(Array.Empty<InstructorProfile>());
+
+    Task<IReadOnlyList<PersonAccountAssociation>> ListActiveAssociationsAsync(Guid academyId, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<PersonAccountAssociation>>(Array.Empty<PersonAccountAssociation>());
 }

@@ -22,5 +22,7 @@ public static class AcademyIamErrorCodes
     public static readonly AcademyIamErrorCode RoleAssignmentNotFound = new("AcademyIam.RoleAssignmentNotFound");
     public static readonly AcademyIamErrorCode DelegationNotFound = new("AcademyIam.DelegationNotFound");
     public static readonly AcademyIamErrorCode DelegationRequired = new("AcademyIam.DelegationRequired");
+    public static readonly AcademyIamErrorCode AcademyNotFound = new("AcademyIam.AcademyNotFound");
+    public static readonly AcademyIamErrorCode OwnershipViolation = new("AcademyIam.OwnershipViolation");
     public static readonly AcademyIamErrorCode DomainRuleViolation = new("AcademyIam.DomainRuleViolation");
 }

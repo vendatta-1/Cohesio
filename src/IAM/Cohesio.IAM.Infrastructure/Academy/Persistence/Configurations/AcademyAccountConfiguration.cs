@@ -38,7 +38,7 @@ internal sealed class AcademyAccountConfiguration : IEntityTypeConfiguration<Aca
         builder.ConfigureAuditMetadata<AcademyAccount, AcademyAccountId>();
 
         builder.HasIndex(x => x.IdentityUserId).IsUnique();
-        builder.HasIndex(x => x.NormalizedLoginIdentifier).IsUnique();
+        builder.HasIndex(x => new { x.AcademyId, x.NormalizedLoginIdentifier }).IsUnique();
         builder.HasIndex(x => x.Status);
     }
 }

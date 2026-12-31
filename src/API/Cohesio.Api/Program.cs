@@ -87,10 +87,11 @@ builder.Services.Configure<OutboxDispatchOptions>(
 builder.Services.AddSmtpEmailSender(options =>
     builder.Configuration.GetSection(SmtpEmailOptions.SectionName).Bind(options));
 
-// 2. Shared Academy database resolver (per-request Data Plane routing)
+// 2. Shared Academy database resolver (per-request Data Plane routing) & composite Academy permission catalog
 builder.Services.AddScoped<ConfigurationAcademyConnectionStringProvider>();
 builder.Services.AddScoped<IAcademyConnectionStringProvider>(sp => sp.GetRequiredService<ConfigurationAcademyConnectionStringProvider>());
 builder.Services.AddScoped<IAcademyDatabaseResolver>(sp => sp.GetRequiredService<ConfigurationAcademyConnectionStringProvider>());
+builder.Services.AddSingleton<Cohesio.IAM.Application.Academy.Authentication.IAcademyPermissionCatalogProvider, CompositeAcademyPermissionCatalogProvider>();
 
 // 3. Standalone Clean Architecture Modules (Application + Infrastructure)
 // IAM (Platform, Tenant, Academy)

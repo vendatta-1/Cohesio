@@ -37,12 +37,16 @@ public sealed class TenancyPresentationTests
         var routes = endpoints.Select(e => e.RoutePattern.RawText ?? string.Empty).ToList();
 
         Assert.Contains("/api/v1/public/academies/resolve", routes);
+        Assert.Contains("/api/v1/public/academies/{academyId:guid}", routes);
         Assert.Contains("/api/platform/v1/tenants/", routes);
         Assert.Contains("/api/v1/tenant/academies/", routes);
-        Assert.True(routes.Count >= 10);
+        Assert.True(routes.Count >= 11);
 
         var resolveEndpoint = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/public/academies/resolve");
         Assert.NotNull(resolveEndpoint.Metadata.GetMetadata<IAllowAnonymous>());
+
+        var profileEndpoint = endpoints.Single(e => e.RoutePattern.RawText == "/api/v1/public/academies/{academyId:guid}");
+        Assert.NotNull(profileEndpoint.Metadata.GetMetadata<IAllowAnonymous>());
 
         var createTenant = endpoints.Single(e => e.RoutePattern.RawText == "/api/platform/v1/tenants/" && e.DisplayName?.Contains("POST") == true);
         Assert.Contains(
